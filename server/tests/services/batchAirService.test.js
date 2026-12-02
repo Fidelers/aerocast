@@ -145,7 +145,7 @@ describe('Service: batchAirService (Пакетные запросы к Open-Mete
             expect(url).toContain('https://air-quality-api.open-meteo.com/v1/air-quality');
             expect(url).toContain('latitude=53.7500,53.8500');
             expect(url).toContain('longitude=87.1500,87.2500');
-            expect(url).toContain('timezone=Europe/Moscow');
+            expect(url).toContain('timezone=GMT');
             expect(url).toContain('past_days=7');
             expect(url).toContain('forecast_days=4');
             expect(url).toContain('european_aqi');

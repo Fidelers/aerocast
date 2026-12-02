@@ -30,10 +30,10 @@ describe('Service: historyService', () => {
                 longitude: 37.61,
                 used_source: 'open-meteo',
                 hourly: {
-                    // Почасовые метки ответа живут в часовом поясе Europe/Moscow.
-                    // «Сейчас» в тесте: 2026-09-19T12:00:00Z = 15:00 по Москве.
-                    // 11:00 по Москве (08:00 UTC)   — уже прошлый час (сохраняем);
-                    // 16:00 по Москве (13:00 UTC)   — ещё будущий час (не сохраняем).
+                    // Почасовые метки ответа живут в UTC (без смещения).
+                    // «Сейчас» в тесте: 2026-09-19T12:00:00Z.
+                    // 11:00 UTC — уже прошлый час (сохраняем);
+                    // 16:00 UTC — ещё будущий час (не сохраняем).
                     time: ['2026-09-19T11:00', '2026-09-19T16:00'],
                     pm10: [15, 20],
                     pm2_5: [10, 12]
@@ -42,11 +42,13 @@ describe('Service: historyService', () => {
 
             await historyService.saveFromResponse(mockData);
 
-            // В архив должен попасть только прошлый час (11:00 МСК).
+            // В архив должен попасть только прошлый час (11:00 UTC).
             // Отфильтровываем INSERT-вызовы, чтобы не смешивать их с DELETE-очисткой.
             const insertCalls = mockDb.run.mock.calls.filter(([sql]) => String(sql).includes('INSERT OR IGNORE'));
             expect(insertCalls).toHaveLength(1);
             expect(insertCalls[0][1]).toEqual(expect.arrayContaining([55.75, 37.61]));
+            // Метка без смещения интерпретируется как UTC
+            expect(insertCalls[0][1][2]).toBe(Date.parse('2026-09-19T11:00:00Z'));
 
             const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
             expect(mockDb.run).toHaveBeenCalledWith(
@@ -165,7 +167,7 @@ describe('Service: historyService', () => {
             expect(insertCalls[0][1][4]).toBe('unknown');
         });
 
-        it('должен корректно парсить метки с Z, числовым смещением и секундами, и пропускать невалидные', async () => {
+        it('должен корректно парсить метки с Z, числовым смещением и без смещения (как UTC), и пропускать невалидные', async () => {
             const mockData = {
                 latitude: 55.75,
                 longitude: 37.61,
@@ -182,6 +184,13 @@ describe('Service: historyService', () => {
             await historyService.saveFromResponse(mockData);
             const insertCalls = mockDb.run.mock.calls.filter(([sql]) => String(sql).includes('INSERT OR IGNORE'));
             expect(insertCalls).toHaveLength(3);
+
+            const timestamps = insertCalls.map(([, params]) => params[2]);
+            // Метка без смещения трактуется как UTC
+            expect(timestamps).toContain(Date.parse('2026-09-19T11:00:00Z'));
+            // Метка с явным смещением переводится в абсолютный момент
+            expect(timestamps).toContain(Date.parse('2026-09-19T11:00:00+03:00'));
+            expect(timestamps).toContain(Date.parse('2026-09-19T08:00:00Z'));
         });
 
         it('должен пропускать показатели, не являющиеся массивами, и точки с пустыми данными', async () => {
@@ -284,7 +293,7 @@ describe('Service: historyService', () => {
                     pollutant_data: JSON.stringify({ pm10: 30 })
                 },
                 {
-                    timestamp: new Date('2026-09-19T09:00:00Z').getTime(),
+                    timestamp: new Date('2026-09-19T12:00:00Z').getTime(),
                     pollutant_data: JSON.stringify({ pm10: 999 })
                 }
             ]);
@@ -296,8 +305,9 @@ describe('Service: historyService', () => {
                 [55.76, 37.61, expect.any(Number)]
             );
 
-            expect(result.hourly.time).toEqual(['2026-09-19T11:00', '2026-09-19T12:00']);
-            // Значение за 11:00 берется из БД (30). Значение за 12:00 из свежих данных (50), а не 999.
+            // Архивные миллисекунды форматируются в UTC-строки, совпадающие со свежими метками
+            expect(result.hourly.time).toEqual(['2026-09-19T08:00', '2026-09-19T12:00']);
+            // Значение за 08:00 берется из БД (30). Значение за 12:00 из свежих данных (50), а не 999.
             expect(result.hourly.pm10).toEqual([30, 50]);
             expect(result.history_merged).toBe(true);
         });
@@ -364,7 +374,7 @@ describe('Service: historyService', () => {
             };
             mockDb.all.mockResolvedValue([
                 {
-                    timestamp: new Date('2026-09-19T08:00:00Z').getTime(),
+                    timestamp: new Date('2026-09-19T11:00:00Z').getTime(),
                     pollutant_data: JSON.stringify({ pm10: 30 })
                 }
             ]);

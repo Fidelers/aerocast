@@ -1,4 +1,7 @@
 // tests/utils/timeUtils.test.js – тесты утилит группировки времени
+// Контракт: метки от сервера приходят в UTC и переводятся в пояс браузера пользователя.
+// Тестовое окружение зафиксировано в UTC (tests/setup.js), поэтому здесь метки совпадают
+// с UTC-строками сервера; поведение в других поясах — в timeUtils.timezone.test.js.
 import { describe, it, expect } from 'vitest';
 import {
     parseIsoTimeString,

@@ -357,8 +357,8 @@ describe('Controller: airController.getAirQuality', () => {
                 latitude: lat,
                 longitude: lon,
                 used_source: 'offline_database',
-                timezone: 'Europe/Moscow',
-                utc_offset_seconds: 10800,
+                timezone: 'GMT',
+                utc_offset_seconds: 0,
                 elevation: 0,
                 hourly_units: expect.objectContaining({
                     time: 'iso8601',

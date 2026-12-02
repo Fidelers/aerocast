@@ -6,7 +6,7 @@ jest.mock('axios');
 describe('Service: primaryAirService.fetchAirQuality', () => {
     const lat = 53.7575;
     const lon = 87.1360;
-    const expectedUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&hourly=pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,aerosol_optical_depth,dust,uv_index,european_aqi&timezone=Europe/Moscow&past_days=7&forecast_days=4`;
+    const expectedUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&hourly=pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,aerosol_optical_depth,dust,uv_index,european_aqi&timezone=GMT&past_days=7&forecast_days=4`;
 
     afterEach(() => {
         jest.clearAllMocks();
@@ -17,7 +17,7 @@ describe('Service: primaryAirService.fetchAirQuality', () => {
             const mockResponseData = {
                 latitude: lat,
                 longitude: lon,
-                timezone: 'Europe/Moscow',
+                timezone: 'GMT',
                 hourly: { pm10: [10, 15], pm2_5: [5, 8] }
             };
 
@@ -36,7 +36,7 @@ describe('Service: primaryAirService.fetchAirQuality', () => {
         it('должен корректно формировать URL для отрицательных и нулевых координат', async () => {
             const negativeLat = -15.5;
             const zeroLon = 0;
-            const expectedEdgeUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${negativeLat}&longitude=${zeroLon}&hourly=pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,aerosol_optical_depth,dust,uv_index,european_aqi&timezone=Europe/Moscow&past_days=7&forecast_days=4`;
+            const expectedEdgeUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${negativeLat}&longitude=${zeroLon}&hourly=pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,aerosol_optical_depth,dust,uv_index,european_aqi&timezone=GMT&past_days=7&forecast_days=4`;
 
             axios.get.mockResolvedValue({ data: {} });
 

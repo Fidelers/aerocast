@@ -38,9 +38,9 @@ describe('Service: backupAirService.fetchAirQuality', () => {
         const expectedUrl = `https://api.openweathermap.org/data/2.5/air_pollution/forecast?lat=${lat}&lon=${lon}&appid=${mockApiKey}`;
 
         it('должен корректно нормализовать ответ OpenWeatherMap под формат Open-Meteo', async () => {
-            // OpenWeatherMap отдает Unix timestamp (секунды) в UTC:
-            // 1704067200 -> 2024-01-01 00:00:00 UTC -> 2024-01-01 03:00:00 Europe/Moscow (+3)
-            // 1704070800 -> 2024-01-01 01:00:00 UTC -> 2024-01-01 04:00:00 Europe/Moscow (+3)
+            // OpenWeatherMap отдает Unix timestamp (секунды) в UTC, метки нормализуются в UTC без сдвига:
+            // 1704067200 -> 2024-01-01 00:00:00 UTC
+            // 1704070800 -> 2024-01-01 01:00:00 UTC
             const mockOwmResponse = {
                 coord: { lat, lon },
                 list: [
@@ -97,8 +97,8 @@ describe('Service: backupAirService.fetchAirQuality', () => {
             expect(result).toEqual({
                 latitude: lat,
                 longitude: lon,
-                timezone: 'Europe/Moscow',
-                utc_offset_seconds: 10800,
+                timezone: 'GMT',
+                utc_offset_seconds: 0,
                 elevation: 0,
                 used_source: 'open-weather-map',
                 hourly_units: expect.objectContaining({
@@ -112,7 +112,7 @@ describe('Service: backupAirService.fetchAirQuality', () => {
                     european_aqi: 'EAQI'
                 }),
                 hourly: {
-                    time: ['2024-01-01T03:00', '2024-01-01T04:00'],
+                    time: ['2024-01-01T00:00', '2024-01-01T01:00'],
                     pm10: [22.0, 30.0],
                     pm2_5: [12.3, 15.0],
                     carbon_monoxide: [250.5, 0],

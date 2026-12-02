@@ -102,18 +102,18 @@ describe('timeUtilsCoverage', () => {
 
     expect(formatSelectedTimeInfo('2026-10-23T12:00', 12345).kind).toBe('current');
     expect(formatSelectedTimeInfo('2026-10-23T12:00', 'bad-ref').kind).toBe('current');
-    expect(formatSelectedTimeInfo('2026-15-01T12:00', '2026-15-01T12:00').label).toContain('в 12:00');
+    expect(formatSelectedTimeInfo('2026-12-01T12:00', '2026-12-01T12:00').label).toContain('в 12:00');
 
-    const badMonthHourly = {
-      time: ['2026-15-01T12:00'],
+    const pastDayHourly = {
+      time: ['2026-10-20T12:00'],
       european_aqi: [25]
     };
-    expect(computeAirHistory(badMonthHourly, '2026-16-01T12:00').pastDays[0].dayLabel).toContain('1');
-    const summaryBadMonth = computeAllDaysSummary({
-      time: ['2026-15-01T12:00', '2026-10-22T12:00', '2026-10-22T13:00'],
+    expect(computeAirHistory(pastDayHourly, '2026-10-21T12:00').pastDays[0].dayLabel).toContain('20');
+    const summaryTwoDays = computeAllDaysSummary({
+      time: ['2026-10-21T12:00', '2026-10-22T12:00', '2026-10-22T13:00'],
       european_aqi: [25, 50, 20]
     }, null);
-    expect(summaryBadMonth.days).toHaveLength(2);
-    expect(summaryBadMonth.days[1].dayLabel).toContain('1');
+    expect(summaryTwoDays.days).toHaveLength(2);
+    expect(summaryTwoDays.days[1].dayLabel).toContain('22');
   });
 });

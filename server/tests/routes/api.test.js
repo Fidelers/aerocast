@@ -15,8 +15,8 @@ jest.mock('../../controllers/searchController', () => ({
 const airQualityData = {
     latitude: 55.75,
     longitude: 37.61,
-    timezone: 'Europe/Moscow',
-    utc_offset_seconds: 10800,
+    timezone: 'GMT',
+    utc_offset_seconds: 0,
     elevation: 180,
     used_source: 'open-meteo',
     hourly_units: {
