@@ -3,8 +3,8 @@ const aqiCalculator = require('./aqiCalculator');
 const timeUtils = require('./timeUtils');
 
 const TIMEOUT_MS = Number(process.env.API_TIMEOUT_MS) || 1000;
-const TIMEZONE = 'Europe/Moscow';
-const UTC_OFFSET_SECONDS = 10800;
+const TIMEZONE = 'GMT';
+const UTC_OFFSET_SECONDS = 0;
 
 function extractComponents(components) {
     const source = components || {};

@@ -25,10 +25,20 @@ const METRICS_METADATA = {
 
 const STEP_OPTIONS = [1, 2, 3, 4, 6, 8, 12, 24];
 
+// Строка "ГГГГ-ММ-ДД" собирается как локальная дата пользователя,
+// чтобы подпись дня не смещалась на соседние сутки в его поясе.
+const toLocalDate = (dateStr) => {
+  const match = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (match) {
+    return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  }
+  return new Date(`${dateStr}`);
+};
+
 export const formatDate = (dateStr) => {
   if (!dateStr) return '';
   try {
-    const date = new Date(`${dateStr}`);
+    const date = toLocalDate(dateStr);
     return new Intl.DateTimeFormat('ru-RU', {
       day: 'numeric',
       month: 'long',
@@ -42,7 +52,7 @@ export const formatDate = (dateStr) => {
 export const formatDateShort = (dateStr) => {
   if (!dateStr) return '';
   try {
-    const date = new Date(`${dateStr}`);
+    const date = toLocalDate(dateStr);
     return new Intl.DateTimeFormat('ru-RU', {
       day: 'numeric',
       month: 'short',
@@ -58,7 +68,7 @@ export const buildHourRecord = (isoTime, idx, hourlyData, isCurrent, hourIndex =
     time: isoTime,
     globalIndex: idx,
     hourIndex,
-    hourLabel: parsed?.timeStr || isoTime.split('T')[1]?.slice(0, 5) || '00:00',
+    hourLabel: parsed?.timeLabel || isoTime.split('T')[1]?.slice(0, 5) || '00:00',
     isCurrent,
     aqi: hourlyData.european_aqi?.[idx] ?? null,
     european_aqi: hourlyData.european_aqi?.[idx] ?? null,
@@ -269,8 +279,8 @@ export default function PollutionDynamicsModal({
   const isViewingMultiDays = isAllDays || customRange !== null || rangePreset !== 'day';
   const firstVisibleTime = finalDayData[0]?.time || '';
   const lastVisibleTime = finalDayData[finalDayData.length - 1]?.time || '';
-  const firstDateStr = firstVisibleTime.split('T')[0] || '';
-  const lastDateStr = lastVisibleTime.split('T')[0] || '';
+  const firstDateStr = parseIsoTimeString(firstVisibleTime)?.dateStr || firstVisibleTime.split('T')[0] || '';
+  const lastDateStr = parseIsoTimeString(lastVisibleTime)?.dateStr || lastVisibleTime.split('T')[0] || '';
 
   const activeIso = airData.hourly.time[localActiveIndex] || airData.hourly.time[safeIdx] || '';
   const parsedActive = parseIsoTimeString(activeIso);

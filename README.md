@@ -111,7 +111,7 @@ aerocast/
 │   │   │   ├── idwInterpolator.js          # Быстрая IDW-интерполяция сетки качества воздуха
 │   │   │   ├── pollutantsInfo.js           # Описание, формулы, источники и ПДК 6 загрязнителей
 │   │   │   ├── russiaBoundary2026.js       # Ray-Casting маска границы РФ 2026 года (антимеридиан 180°)
-│   │   │   └── timeUtils.js                # Синхронизация времени ISO-8601 (Europe/Moscow)
+│   │   │   └── timeUtils.js                # Синхронизация времени ISO-8601 (перевод из UTC в пояс пользователя)
 │   │   ├── App.jsx                         # Корневой координатор состояния и окон
 │   │   └── types.js                        # Шкала EAQI, градации уровней, палитры цветовой слепоты
 │   ├── tests/                              # 40 тестовых сьютов Vitest (932 теста, 100% PASS)
@@ -497,7 +497,7 @@ AeroCast объединяет данные трех временных эпох 
    - Запись сеток точек в базу выполняется **строго пакетами в рамках одной транзакции** (`BEGIN TRANSACTION` ... `COMMIT`). Построчная вставка запрещена из соображений производительности дисковой подсистемы.
    - Метод `mergeWithFresh(cachedData, lat, lon)` проверяет свежесть данных: если внешний API недоступен, недостающие часы архива аккуратно подмешиваются из локальной базы без дубликатов.
 2. **Синхронизация времени и часовые пояса ([timeUtils.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/services/timeUtils.js)):**
-   - Все временные метки нормализуются к формату ISO-8601 (`YYYY-MM-DDTHH:00`) в едином часовом поясе `Europe/Moscow`.
+   - Все временные метки нормализуются к формату ISO-8601 (`YYYY-MM-DDTHH:00`) в едином часовом поясе `UTC`; на клиенте они переводятся в часовой пояс браузера пользователя.
    - При смене даты на клиенте фронтенд автоматически выбирает ближайший валидный час и синхронизирует состояние графиков.
 3. **Модуль экспорта ([AnalyticsExportModal.jsx](file:///c:/Users/Administrator/Documents/GitHub/aerocast/frontend/src/components/AnalyticsExportModal.jsx) и [exportUtils.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/frontend/src/utils/exportUtils.js)):**
    - **CSV:** формируется строго с префиксом `\uFEFF` (UTF-8 Byte Order Mark). Без этой сигнатуры Microsoft Excel на русскоязычных Windows некорректно отображает кириллицу. В конце таблицы обязательна сводная строка агрегации (Мин / Макс / Среднее).

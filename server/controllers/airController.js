@@ -108,8 +108,8 @@ async function getAirQuality(req, res) {
                 return res.json({
                     latitude: lat,
                     longitude: lon,
-                    timezone: 'Europe/Moscow',
-                    utc_offset_seconds: 10800,
+                    timezone: 'GMT',
+                    utc_offset_seconds: 0,
                     elevation: 0,
                     used_source: 'offline_database',
                     hourly_units: DEFAULT_HOURLY_UNITS,

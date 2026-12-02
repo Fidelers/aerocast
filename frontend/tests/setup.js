@@ -1,5 +1,11 @@
 import { vi } from 'vitest';
 
+// Сервер отдаёт метки времени в UTC, а отображение привязано к поясу браузера.
+// Фиксируем UTC, чтобы существующие тесты были детерминированы на любой машине;
+// поведение в других поясах проверяется отдельными тестами (timeUtils.timezone.test.js),
+// которые переключают process.env.TZ локально.
+process.env.TZ = 'UTC';
+
 globalThis.Live2DCubismCore = {};
 if (typeof window !== 'undefined') {
   window.Live2DCubismCore = globalThis.Live2DCubismCore;

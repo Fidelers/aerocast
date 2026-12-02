@@ -9,19 +9,16 @@ const MONTHS_RU_FULL = Object.freeze([
 export function parseIsoTimeString(timeStr) {
     if (typeof timeStr !== 'string') return null;
 
-    const match = timeStr.match(/^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/);
-    if (match) {
-        const dateStr = match[1];
-        const hour = parseInt(match[2], 10);
-        const minute = match[3];
-        return {
-            dateStr,
-            timeLabel: `${match[2]}:${minute}`,
-            hour
-        };
+    // Метки от сервера приходят в UTC без суффикса смещения ("ГГГГ-ММ-ДДTЧЧ:00").
+    // Интерпретируем их как UTC и переводим в часовой пояс браузера пользователя;
+    // строки с явным смещением (Z или ±ЧЧ:ММ) разбираются как есть.
+    let normalized = timeStr;
+    const hasExplicitZone = /([zZ]|[+-]\d{2}:?\d{2})$/.test(timeStr);
+    if (!hasExplicitZone && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(timeStr)) {
+        normalized = `${timeStr}${/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(timeStr) ? ':00' : ''}Z`;
     }
 
-    const d = new Date(timeStr);
+    const d = new Date(normalized);
     if (Number.isNaN(d.getTime())) return null;
 
     const year = d.getFullYear();

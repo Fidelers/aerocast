@@ -1,10 +1,10 @@
-// Архив хранится в SQLite (air_quality_history). В базе метки времени в UTC-миллисекундах, во внешних API — Europe/Moscow.
+// Архив хранится в SQLite (air_quality_history). В базе метки времени в UTC-миллисекундах, во внешних API — UTC.
 
 const { getDB } = require('../config/db');
 const { formatIsoHourMillis } = require('./timeUtils');
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
-const MOSCOW_OFFSET = '+03:00';
+const UTC_OFFSET = '+00:00';
 
 async function getDbOrNull() {
     try {
@@ -16,16 +16,16 @@ async function getDbOrNull() {
 }
 
 
-function parseMoscowHourToMillis(hourString) {
+function parseUtcHourToMillis(hourString) {
     const value = String(hourString).trim();
     if (/[zZ]$/.test(value) || /[+-]\d{2}:\d{2}$/.test(value)) {
         return Date.parse(value);
     }
-    // "ГГГГ-ММ-ДДTЧЧ:00" -> дописываем секунды и смещение +03:00 (Europe/Moscow)
+    // "ГГГГ-ММ-ДДTЧЧ:00" -> дописываем секунды и смещение +00:00 (UTC)
     const withSeconds = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)
         ? `${value}:00`
         : value;
-    return Date.parse(`${withSeconds}${MOSCOW_OFFSET}`);
+    return Date.parse(`${withSeconds}${UTC_OFFSET}`);
 }
 
 // Из нормализованного ответа air-эндпоинта сохраняются только ПРОШЕДШИЕ часы
@@ -46,7 +46,7 @@ async function saveFromResponse(data) {
     try {
         const pointsToInsert = [];
         for (let i = 0; i < hourly.time.length; i += 1) {
-            const timestamp = parseMoscowHourToMillis(hourly.time[i]);
+            const timestamp = parseUtcHourToMillis(hourly.time[i]);
             if (!Number.isFinite(timestamp) || timestamp >= now) continue;
 
             const point = {};

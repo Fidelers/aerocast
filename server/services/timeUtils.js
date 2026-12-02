@@ -1,5 +1,6 @@
-// Все метки времени в проекте приводятся к строке "ГГГГ-ММ-ДДTЧЧ:00" в часовом поясе Europe/Moscow
-const TIMEZONE = 'Europe/Moscow';
+// Все метки времени на сервере приводятся к строке "ГГГГ-ММ-ДДTЧЧ:00" в UTC.
+// Перевод в часовой пояс конкретного пользователя выполняется на фронтенде.
+const TIMEZONE = 'UTC';
 
 function formatIsoHour(unixSeconds) {
     const date = new Date(unixSeconds * 1000);
