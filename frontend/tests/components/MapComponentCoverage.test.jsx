@@ -29,6 +29,7 @@ const {
         this.flyTo = vi.fn();
         this.remove = vi.fn();
         this.addControl = vi.fn();
+        this.setTransformRequest = vi.fn((fn) => { this._transformRequestFn = fn; });
 
         this.addSource = vi.fn().mockImplementation((id, sourceConfig) => {
             createdSources.set(id, { ...sourceConfig });
@@ -631,6 +632,7 @@ describe('MapComponentCoverage – граничные случаи и полно
                 this.flyTo = vi.fn();
                 this.remove = vi.fn();
                 this.addControl = vi.fn();
+                this.setTransformRequest = vi.fn();
                 this.addSource = vi.fn();
                 this.getSource = vi.fn(() => null);
                 this.addLayer = vi.fn();
@@ -678,6 +680,7 @@ describe('MapComponentCoverage – граничные случаи и полно
                 this.flyTo = vi.fn();
                 this.remove = vi.fn();
                 this.addControl = vi.fn();
+                this.setTransformRequest = vi.fn();
                 this.addSource = vi.fn();
                 this.getSource = vi.fn(() => null);
                 this.addLayer = vi.fn();
@@ -1443,6 +1446,15 @@ describe('MapComponentCoverage – граничные случаи и полно
                     microGrid={{ points: [{ lat: 55, lon: 37 }], bbox: [36, 54, 38, 56] }}
                 />
             );
+
+            // Проверка transformRequest для тайлов OpenStreetMap и сторонних ресурсов
+            const transformFn = m6._transformRequestFn;
+            expect(transformFn('https://tile.openstreetmap.org/1/2/3.png', 'Tile')).toEqual({
+                url: 'https://tile.openstreetmap.org/1/2/3.png',
+                headers: { 'X-Requested-With': 'AeroCast/1.0 (github.com/Fidelers/aerocast)' },
+            });
+            expect(transformFn('https://tile.openstreetmap.org/1/2/3.png', 'Style')).toBeUndefined();
+            expect(transformFn('https://example.com/1/2/3.png', 'Tile')).toBeUndefined();
         });
     });
 });

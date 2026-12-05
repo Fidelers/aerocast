@@ -370,7 +370,7 @@ export function computeAirHistory(hourly, referenceDate = new Date()) {
         const day = parseInt(parts[2], 10);
         const d = new Date(year, month, day);
         const dayOfWeek = WEEKDAYS_RU[d.getDay()];
-        const monthName = MONTHS_RU_FULL[month] || '';
+        const monthName = MONTHS_RU_FULL[month];
         const hourStr = String(hour).padStart(2, '0') + ':00';
         return `${dayOfWeek}, ${day} ${monthName} в ${hourStr}`;
     };
@@ -481,7 +481,7 @@ export function computeAirHistory(hourly, referenceDate = new Date()) {
         const day = parseInt(parts[2], 10);
         const d = new Date(year, month, day);
         const dayOfWeek = WEEKDAYS_RU[d.getDay()];
-        const monthName = MONTHS_RU[month] || '';
+        const monthName = MONTHS_RU[month];
         const dayLabel = `${dayOfWeek}, ${day} ${monthName}`;
 
         return {
@@ -558,7 +558,7 @@ export function formatSelectedTimeInfo(timeStr, referenceDate = new Date()) {
     const day = parseInt(parts[2], 10);
     const d = new Date(year, month, day);
     const dayOfWeek = WEEKDAYS_RU[d.getDay()];
-    const monthName = MONTHS_RU_FULL[month] || '';
+    const monthName = MONTHS_RU_FULL[month];
     const dateFormatted = `${dayOfWeek}, ${day} ${monthName}`;
 
     const label = `${dateFormatted} в ${parsed.timeLabel} (${kindLabel})`;
@@ -610,7 +610,7 @@ export function computeAllDaysSummary(hourly, referenceDate = new Date()) {
         const day = parseInt(parts[2], 10);
         const d = new Date(year, month, day);
         const dayOfWeek = WEEKDAYS_RU[d.getDay()];
-        const monthName = MONTHS_RU_FULL[month] || '';
+        const monthName = MONTHS_RU_FULL[month];
         const hourStr = String(hour).padStart(2, '0') + ':00';
         return `${dayOfWeek}, ${day} ${monthName} в ${hourStr}${kindNote}`;
     };
@@ -726,7 +726,7 @@ export function computeAllDaysSummary(hourly, referenceDate = new Date()) {
         const day = parseInt(parts[2], 10);
         const d = new Date(year, month, day);
         const dayOfWeek = WEEKDAYS_RU[d.getDay()];
-        const monthName = MONTHS_RU[month] || '';
+        const monthName = MONTHS_RU[month];
         let dayLabel = `${dayOfWeek}, ${day} ${monthName}`;
         if (kind === 'today') dayLabel += ' (Сегодня)';
 

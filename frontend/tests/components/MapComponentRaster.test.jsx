@@ -26,6 +26,7 @@ const {
         this.flyTo = vi.fn();
         this.remove = vi.fn();
         this.addControl = vi.fn();
+        this.setTransformRequest = vi.fn();
 
         this.addSource = vi.fn().mockImplementation((id, sourceConfig) => {
             createdSources.set(id, {

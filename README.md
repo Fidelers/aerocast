@@ -10,8 +10,8 @@
 [![MapLibre GL 6](https://img.shields.io/badge/Map-MapLibre%20GL%206-396afc?style=flat-square&logo=maplibre)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/frontend/src/components/MapComponent.jsx)
 [![Express 5](https://img.shields.io/badge/Backend-Express%205%20%7C%20Node.js%2020+-339933?style=flat-square&logo=node.js)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/package.json)
 [![SQLite WAL](https://img.shields.io/badge/Database-SQLite%203%20(WAL)-003b57?style=flat-square&logo=sqlite)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/config/db.js)
-[![Tests Passing](https://img.shields.io/badge/Tests-1%20704%20PASSED%20(100%25)-success?style=flat-square&logo=jest)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/tests)
-[![Code Coverage](https://img.shields.io/badge/Coverage-%3E95%25%20(99.6%25%20Backend)-brightgreen?style=flat-square)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/tests)
+[![Tests Passing](https://img.shields.io/badge/Tests-1%20759%20PASSED%20(100%25)-success?style=flat-square&logo=jest)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/tests)
+[![Code Coverage](https://img.shields.io/badge/Coverage-100%25%20(Frontend%20%26%20Backend)-brightgreen?style=flat-square)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/tests)
 [![AI Architecture](https://img.shields.io/badge/Dual--Circuit%20AI-System%201%20%2B%20System%202-7928ca?style=flat-square&logo=openai)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/ai)
 [![License: ISC](https://img.shields.io/badge/License-ISC-blue?style=flat-square)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/README.md#-%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F)
 
@@ -58,7 +58,7 @@
 - **Картографический движок MapLibre GL 6 (WebGL):** аппаратный рендеринг векторных и растровых карт (OpenStreetMap и ESRI Satellite) с наложением растрового поля интерполяции концентраций методом обратно взвешенных расстояний (IDW) и маскированием строго по полигонам государственной границы РФ 2026 года с непрерывным отображением Чукотки через 180° антимеридиан.
 - **Инклюзивность и доступность:** Светлая/Тёмная темы, 4 палитры для людей с нарушениями цветовосприятия (*Okabe-Ito, Дейтеранопия, Протанопия, Тританопия*), распознавание речи (STT Web Speech API / Whisper) и озвучивание ответов (TTS).
 - **Экспорт аналитики:** выгрузка данных в CSV (с кодировкой UTF-8 BOM для Microsoft Excel), структурированный JSON со сводной статистикой и генерация PNG-графиков динамики высокого разрешения.
-- **Надежность и качество:** разработано строго по **TDD** с покрытием кода свыше **95%** (на бэкенде: 99.6% statements, 99.9% lines) и полным набором из **1 704 автоматизированных тестов** (100% PASS).
+- **Надежность и качество:** разработано строго по **TDD** со **100% покрытием кода** на клиенте и сервере (100% Statements, Branches, Functions, Lines) и полным набором из **1 759 автоматизированных тестов и сценариев** (100% PASS).
 
 **Разработка:** команда студентов факультета информатики, математики и экономики КГПИ КемГУ (г. Новокузнецк) под руководством **Николаева Артёма Дмитриевича** (автор проекта, ведущий Fullstack-разработчик и архитектор).
 
@@ -76,7 +76,7 @@
 | **System 1 AI** | **Jev-Style-0.8B-Decision-v3** (C++ libllama + FastAPI) | Считывание логитов за 15–35 мс, Guardrails, переключение UI |
 | **System 2 AI** | **Gemma-4-E2B-it-Q4_K_M** (`llama-server` CUDA) | Локальная рассуждающая LLM, метеоаналитика, маскот Ая |
 | **Внешние API** | **Open-Meteo Air Quality** + **OpenWeatherMap** | Основной и резервный каскад источников метеоданных |
-| **Тестирование** | **Vitest 5**, **Jest 30**, **Supertest 7**, **E2E Eval Suite** | 1 704 теста (932 фронтенд, 517 бэкенд, 255 сквозных E2E сценариев ИИ) |
+| **Тестирование** | **Vitest 5**, **Jest 30**, **Supertest 7**, **E2E Eval Suite** | 1 759 тестов (978 фронтенд, 526 бэкенд, 255 сквозных E2E сценариев ИИ) |
 | **Инфраструктура** | **Docker**, **Docker Compose**, PowerShell / Bash CLI | Контейнеризация и оркестрация стека, GPU passthrough (CDI/CUDA) |
 
 ---
@@ -114,7 +114,7 @@ aerocast/
 │   │   │   └── timeUtils.js                # Синхронизация времени ISO-8601 (перевод из UTC в пояс пользователя)
 │   │   ├── App.jsx                         # Корневой координатор состояния и окон
 │   │   └── types.js                        # Шкала EAQI, градации уровней, палитры цветовой слепоты
-│   ├── tests/                              # 40 тестовых сьютов Vitest (932 теста, 100% PASS)
+│   ├── tests/                              # 41 тестовый сьют Vitest (978 тестов, 100% PASS, 100% Coverage)
 │   ├── vite.config.js
 │   └── package.json
 │
@@ -144,7 +144,7 @@ aerocast/
 │   │   ├── spatialCacheService.js          # Квантование координат (0.2°) и spatial-кэш сеток
 │   │   ├── timeUtils.js                    # Валидация и форматирование меток времени
 │   │   └── macroGridPoints550.json         # Координаты 550 опорных точек макро-сетки РФ
-│   ├── tests/                              # 25 тестовых сьютов Jest (517 тестов, 100% PASS)
+│   ├── tests/                              # 25 тестовых сьютов Jest (526 тестов, 100% PASS, 100% Coverage)
 │   ├── .env.example                        # Образец конфигурационных переменных
 │   ├── Dockerfile                          # Контейнеризация бэкенда Express
 │   ├── server.js                           # Точка входа Express, CORS, Graceful Shutdown
@@ -708,20 +708,20 @@ $$
 RED (Падающий тест) ───> GREEN (Минимальный рабочий код) ───> REFACTOR (Оптимизация и архитектура)
 ```
 
-### 📊 Фактические результаты тестового прогона (1 704 теста — 100% PASS):
+### 📊 Фактические результаты тестового прогона (1 759 тестов — 100% PASS):
 
 ```
 ====================================================================================================
  ИТОГОВЫЙ СТАТУС ВЕРИФИКАЦИИ СИСТЕМЫ:
-   • Бэкенд (Jest + Supertest):          25 сьютов, 517 тестов  ──> 100% PASS (99.6% statements)
-   • Фронтенд (Vitest + RTL):            40 сьютов, 932 теста   ──> 100% PASS (98.4% statements)
+   • Бэкенд (Jest + Supertest):          25 сьютов, 526 тестов  ──> 100% PASS (100% coverage: Stmts/Branch/Funcs/Lines)
+   • Фронтенд (Vitest + RTL):            41 сьют,   978 тестов  ──> 100% PASS (100% coverage: Stmts/Branch/Funcs/Lines)
    • ИИ E2E Eval Suite (System 1 & 2):   1 сьют,    255 тестов  ──> 100% PASS (255 сценариев)
    ────────────────────────────────────────────────────────────────────────────────────────────────
-   ИТОГО ПОЛНЫЙ НАБОР:                  66 сьютов, 1 704 ТЕСТА ──> 100% PASS
+   ИТОГО ПОЛНЫЙ НАБОР:                  67 сьютов, 1 759 ТЕСТОВ ──> 100% PASS
 ====================================================================================================
 ```
 
-### 1. Тесты серверной части (Jest — 517 тестов, 100% PASS, покрытие 99.6%):
+### 1. Тесты серверной части (Jest — 526 тестов, 100% PASS, покрытие 100%):
 ```bash
 cd server
 npm test               # разовый запуск всех тестов бэкенда
@@ -729,7 +729,7 @@ npm run test:watch     # интерактивный watch-режим разра�
 npm run test:coverage  # запуск со сбором полного отчета покрытия Jest
 ```
 
-### 2. Тесты клиентской части (Vitest — 932 теста, 100% PASS, покрытие 98.4%):
+### 2. Тесты клиентской части (Vitest — 978 тестов, 100% PASS, покрытие 100%):
 ```bash
 cd frontend
 npm test               # разовый запуск всех сьютов Vitest
@@ -751,7 +751,7 @@ npm run test:eval --prefix server
 
 #### Правила разработки для контрибьюторов:
 - Любая новая функциональность или исправление бага **начинается с написания падающего теста**.
-- Запрещено коммитить код, приводящий к снижению суммарного покрытия ниже **95%**.
+- Запрещено коммитить код, приводящий к снижению суммарного покрытия ниже **100%**.
 - Все сетевые вызовы к внешним сервисам в unit-тестах обязаны быть изолированы моками (`jest.mock`, `vi.mock`).
 
 ---

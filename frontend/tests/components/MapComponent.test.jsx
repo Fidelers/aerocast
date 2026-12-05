@@ -44,6 +44,7 @@ const {
         this.flyTo = mockFlyTo;
         this.remove = mockRemove;
         this.addControl = mockAddControl;
+        this.setTransformRequest = vi.fn();
         this.addSource = vi.fn();
         this.removeSource = vi.fn();
         this.getSource = vi.fn();
