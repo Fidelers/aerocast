@@ -1,3 +1,4 @@
+const net = require('net');
 const cacheService = require('../services/cacheService');
 const historyService = require('../services/historyService');
 const primaryAirService = require('../services/primaryAirService');
@@ -134,7 +135,7 @@ async function getAirQuality(req, res) {
 
     } catch (error) {
         console.error('Непредвиденная ошибка в getAirQuality:', error);
-        return res.status(500).json({ error: error.message || 'Internal server error' });
+        return res.status(500).json({ error: 'Internal server error' });
     }
 }
 
@@ -159,6 +160,10 @@ function getClientIp(req) {
     const candidate = normalizeIp(forwarded)
         || normalizeIp(req?.ip)
         || normalizeIp(req?.socket?.remoteAddress);
+
+    if (!candidate || net.isIP(candidate) === 0) {
+        return '';
+    }
 
     return isPrivateIp(candidate) ? '' : candidate;
 }

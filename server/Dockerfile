@@ -14,10 +14,13 @@ WORKDIR /app
 
 # Копируем зависимости
 COPY server/package*.json ./
-RUN npm install --omit=dev --build-from-source=sqlite3
+RUN npm ci --omit=dev --build-from-source=sqlite3
 
 # Копируем код
 COPY server/ .
+
+RUN mkdir -p /app/data && chown -R node:node /app
+USER node
 
 EXPOSE 3000
 

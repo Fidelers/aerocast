@@ -174,19 +174,21 @@ export function generateCsv({
   const lines = [];
   const BOM = '\uFEFF';
 
+  const sanitizeCsvMeta = (val) => String(val ?? '').replace(/[\r\n]+/g, ' ').trim();
+
   if (includeMeta) {
     lines.push(`# Aerocast – Экспорт аналитики качества воздуха`);
     if (metadata.locationName) {
-      lines.push(`# Локация: ${metadata.locationName}`);
+      lines.push(`# Локация: ${sanitizeCsvMeta(metadata.locationName)}`);
     }
     if (metadata.lat != null && metadata.lon != null) {
       lines.push(`# Координаты: ${Number(metadata.lat).toFixed(4)}, ${Number(metadata.lon).toFixed(4)}`);
     }
     if (metadata.periodStart && metadata.periodEnd) {
-      lines.push(`# Период: ${metadata.periodStart} – ${metadata.periodEnd}`);
+      lines.push(`# Период: ${sanitizeCsvMeta(metadata.periodStart)} – ${sanitizeCsvMeta(metadata.periodEnd)}`);
     }
     lines.push(`# Количество измерений: ${records.length}`);
-    lines.push(`# Дата выгрузки: ${metadata.exportedAt || new Date().toISOString()}`);
+    lines.push(`# Дата выгрузки: ${sanitizeCsvMeta(metadata.exportedAt || new Date().toISOString())}`);
     lines.push('');
   }
 

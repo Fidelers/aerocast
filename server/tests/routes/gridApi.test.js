@@ -151,6 +151,29 @@ describe('Routes: Grid API (/api/air-quality/grid/*, /api/cache/grid)', () => {
             });
             expect(gridAirController.clearGridCache).toHaveBeenCalledTimes(1);
         });
+
+        it('требует x-admin-key при заданном ADMIN_API_KEY', async () => {
+            const prevKey = process.env.ADMIN_API_KEY;
+            process.env.ADMIN_API_KEY = 'secret-admin-token';
+            gridAirController.clearGridCache.mockImplementation((req, res) => {
+                res.status(200).json({ message: 'Grid cache cleared', deleted_entries: 1 });
+            });
+
+            try {
+                const unauthRes = await request(app).delete('/api/cache/grid');
+                expect(unauthRes.status).toBe(401);
+                expect(gridAirController.clearGridCache).not.toHaveBeenCalled();
+
+                const authRes = await request(app)
+                    .delete('/api/cache/grid')
+                    .set('x-admin-key', 'secret-admin-token');
+                expect(authRes.status).toBe(200);
+                expect(gridAirController.clearGridCache).toHaveBeenCalledTimes(1);
+            } finally {
+                if (prevKey === undefined) delete process.env.ADMIN_API_KEY;
+                else process.env.ADMIN_API_KEY = prevKey;
+            }
+        });
     });
 
     describe('5. Безопасность и обработка исключений (asyncHandler)', () => {

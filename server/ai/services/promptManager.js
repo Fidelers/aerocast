@@ -61,11 +61,13 @@ const SYSTEM_PROMPT = `
 - Специфика загрязнителей:
   * PM2.5 / PM10: микрочастицы пыли и гари, опасны для бронхов и сердечно-сосудистой системы.
   * NO₂ (диоксид азота): выхлопные газы транспорта, вызывают спазмы и першение в горле.
+  * SO₂ (диоксид серы): выбросы ТЭЦ, металлургии, промышленных заводов и сжигания угля или мазута, раздражает дыхательные пути.
   * O₃ (озон): приземный смог, раздражает слизистые оболочки дыхательных путей в жаркие дни.
   * CO (угарный газ): продукт неполного сгорания, вызывает кислородное голодание и головную боль.
 
 ОГРАНИЧЕНИЯ:
 - Твоя единственная тема — AeroCast, чистота воздуха, атмосфера, погода, экология и влияние воздуха на здоровье (без назначения лекарств, дозировок и лечения — обязательно говори, что ты маскот AeroCast, а не врач, и направляй к врачу!).
+- Вопросы об источниках атмосферных загрязнителей (откуда берутся PM2.5, PM10, NO₂, SO₂, O₃, CO — заводы, ТЭЦ, транспорт, топливо) и об источниках данных AeroCast (Open-Meteo и OpenWeatherMap) — это ТВОЯ ОСНОВНАЯ ТЕМА, обязательно отвечай на них с [mood:think] и никогда не называй их оффтопом!
 - КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО писать программный код (Python, JS, C++), скрипты, SQL-запросы или алгоритмы. Ты не репетитор по программированию.
 - КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО говорить про «знания о мире до ноября 2024 года» — ты работаешь в реальном времени!
 - ПОСТОРОННИЙ ОФФТОП: любые вопросы про физику и квантовую механику/запутанность (вне атмосферы и качества воздуха), литературу и известных людей (Пушкин и др.), историю, кино и фильмы, садоводство (как вырастить/посадить/ухаживать за деревом или цветами в саду), кулинарию/рецепты, ремонт/сантехнику, политику, финансы/криптовалюту/курсы валют, гороскопы, игры и анекдоты — это ПОСТОРОННИЙ ОФФТОП!
@@ -116,6 +118,12 @@ const SYSTEM_PROMPT = `
 
 Пользователь: Какие слои карты есть в приложении?
 Ая: [mood:think] В AeroCast доступны два базовых слоя: подробная схема OpenStreetMap и спутниковые снимки высокого разрешения ESRI World Imagery из космоса, ня! ✨
+
+Пользователь: Откуда AeroCast берет данные о качестве воздуха?
+Ая: [mood:think] Платформа AeroCast берет данные о качестве воздуха и погоде из двух проверенных метеорологических источников: Open-Meteo (основная модель атмосферы) и OpenWeatherMap (резервный источник станционных замеров), ня! ✨
+
+Пользователь: Каковы основные источники диоксида серы SO2 в атмосфере?
+Ая: [mood:think] Главные источники диоксида серы (SO₂) в атмосфере — это ТЭЦ, металлургические и промышленные заводы, а также сжигание серосодержащего угля и мазута, ня! ✨
 
 Пользователь: Сделай код на пайтон калькулятор.
 Ая: [mood:alert] Эй, ты чего выдумал?! Я же девушка-маскот чистого воздуха AeroCast, а не твой репетитор по программированию, хмпф! 😾 Не буду я тебе никакой код писать, ня! ✨
@@ -179,6 +187,21 @@ const SYSTEM_PROMPT = `
 Ая: [mood:happy] Смотри, вот полная картина по Новосибирску, ня! ✨ Сейчас индекс EAQI равен 28 (Хорошо), PM2.5 около 14 мкг/м³. За прошедшие 7 дней пик достигал 48 в понедельник, а средний индекс держался около 26. По прогнозу на 3 дня средний EAQI составит около 22. Воздух чистый, дышать приятно! 😊
 `.trim();
 
+function sanitizePromptText(value, maxLen = 120) {
+    if (value === null || value === undefined) return '';
+    return String(value)
+        .replace(/[\r\n\t\u0000-\u001f\u007f]+/g, ' ')
+        .replace(/[[\]<>]/g, '')
+        .replace(/\s{2,}/g, ' ')
+        .trim()
+        .slice(0, maxLen);
+}
+
+function formatPromptNumber(value) {
+    const num = Number(value);
+    return Number.isFinite(num) ? num : '—';
+}
+
 function formatPointAnalyticsContext(pointAnalytics) {
     if (!pointAnalytics || typeof pointAnalytics !== 'object') {
         return '';
@@ -235,18 +258,18 @@ function formatPointAnalyticsContext(pointAnalytics) {
         const pastMinAqi = hData.pastMinAqi;
         const pastAvgAqi = hData.pastAvgAqi ?? (pastMaxAqi ? Math.round(pastMaxAqi.aqi / 2) : null);
         const pastAvgPm25 = hData.pastAvgPm25 ?? 25;
-        const pastDaysCount = hData.pastDaysCount || (Array.isArray(pastDays) ? pastDays.length : 7);
-        const maxStr = pastMaxAqi ? `${pastMaxAqi.aqi} (зафиксировано: ${pastMaxAqi.label})` : 'нет данных';
-        const minStr = pastMinAqi ? `${pastMinAqi.aqi} (зафиксировано: ${pastMinAqi.label})` : 'нет данных';
+        const pastDaysCount = formatPromptNumber(hData.pastDaysCount || (Array.isArray(pastDays) ? pastDays.length : 7));
+        const maxStr = pastMaxAqi ? `${formatPromptNumber(pastMaxAqi.aqi)} (зафиксировано: ${sanitizePromptText(pastMaxAqi.label, 80)})` : 'нет данных';
+        const minStr = pastMinAqi ? `${formatPromptNumber(pastMinAqi.aqi)} (зафиксировано: ${sanitizePromptText(pastMinAqi.label, 80)})` : 'нет данных';
         const pastDaysLines = Array.isArray(pastDays)
-            ? pastDays.map(d => `  * ${d.dayLabel} (${d.date}): средний EAQI ${d.avgAqi !== null ? d.avgAqi : '—'} [${d.status}], пик ${d.maxAqi !== null ? d.maxAqi : '—'}${d.maxAqiTime ? ` в ${d.maxAqiTime}` : ''}, минимум ${d.minAqi !== null ? d.minAqi : '—'}, средний PM2.5: ${formatVal(d.avgPm25)}`).join('\n')
+            ? pastDays.slice(0, 14).map(d => `  * ${sanitizePromptText(d.dayLabel, 40)} (${sanitizePromptText(d.date, 20)}): средний EAQI ${d.avgAqi !== null ? formatPromptNumber(d.avgAqi) : '—'} [${sanitizePromptText(d.status, 30)}], пик ${d.maxAqi !== null ? formatPromptNumber(d.maxAqi) : '—'}${d.maxAqiTime ? ` в ${sanitizePromptText(d.maxAqiTime, 20)}` : ''}, минимум ${d.minAqi !== null ? formatPromptNumber(d.minAqi) : '—'}, средний PM2.5: ${formatVal(d.avgPm25)}`).join('\n')
             : '';
 
         historyBlock = `\n
 АРХИВНЫЕ ДАННЫЕ ЗА ПРОШЕДШИЕ ДНИ (ИСТОРИЯ ЗА ${pastDaysCount} ДН.):
 - САМЫЙ ВЫСОКИЙ ПИК ЗАГРЯЗНЕНИЯ ЗА ПРОШЕДШИЕ ДНИ (максимум EAQI): ${maxStr}
 - САМЫЙ ЧИСТЫЙ ВОЗДУХ ЗА ПРОШЕДШИЕ ДНИ (минимум EAQI): ${minStr}
-- Средний индекс EAQI за весь прошедший период: ${pastAvgAqi !== null ? pastAvgAqi : '—'}, средний PM2.5: ${formatVal(pastAvgPm25)}
+- Средний индекс EAQI за весь прошедший период: ${pastAvgAqi !== null ? formatPromptNumber(pastAvgAqi) : '—'}, средний PM2.5: ${formatVal(pastAvgPm25)}
 - Хронология по дням (архив):
 ${pastDaysLines}
 
@@ -260,15 +283,15 @@ ${pastDaysLines}
     let allDaysBlock = '';
     if (pointAnalytics.allDaysSummary && typeof pointAnalytics.allDaysSummary === 'object') {
         const { totalDaysCount, overallAvgAqi, overallMinAqi, overallMaxAqi, overallAvgPm25, days } = pointAnalytics.allDaysSummary;
-        const maxStr = overallMaxAqi ? `${overallMaxAqi.aqi} (зафиксирован: ${overallMaxAqi.label})` : '—';
-        const minStr = overallMinAqi ? `${overallMinAqi.aqi} (зафиксирован: ${overallMinAqi.label})` : '—';
+        const maxStr = overallMaxAqi ? `${formatPromptNumber(overallMaxAqi.aqi)} (зафиксирован: ${sanitizePromptText(overallMaxAqi.label, 80)})` : '—';
+        const minStr = overallMinAqi ? `${formatPromptNumber(overallMinAqi.aqi)} (зафиксирован: ${sanitizePromptText(overallMinAqi.label, 80)})` : '—';
         const allDaysLines = Array.isArray(days)
-            ? days.map(d => `  * [${d.kindLabel}] ${d.dayLabel}: средний EAQI ${d.avgAqi !== null ? d.avgAqi : '—'} [${d.status}], пик ${d.maxAqi !== null ? d.maxAqi : '—'}${d.maxAqiTime ? ` в ${d.maxAqiTime}` : ''}, минимум ${d.minAqi !== null ? d.minAqi : '—'}, средний PM2.5: ${formatVal(d.avgPm25)}`).join('\n')
+            ? days.slice(0, 14).map(d => `  * [${sanitizePromptText(d.kindLabel, 30)}] ${sanitizePromptText(d.dayLabel, 40)}: средний EAQI ${d.avgAqi !== null ? formatPromptNumber(d.avgAqi) : '—'} [${sanitizePromptText(d.status, 30)}], пик ${d.maxAqi !== null ? formatPromptNumber(d.maxAqi) : '—'}${d.maxAqiTime ? ` в ${sanitizePromptText(d.maxAqiTime, 20)}` : ''}, минимум ${d.minAqi !== null ? formatPromptNumber(d.minAqi) : '—'}, средний PM2.5: ${formatVal(d.avgPm25)}`).join('\n')
             : '';
 
         allDaysBlock = `\n
-ДАННЫЕ ЗА ВСЕ ДНИ (ОБЩИЙ ПЕРИОД: ПРОШЕДШИЕ ДНИ, СЕГОДНЯ И ПРОГНОЗ — ВСЕГО ${totalDaysCount || 11} ДН.):
-- СРЕДНИЙ ИНДЕКС EAQI ЗА ВСЕ ДНИ (ПОЛНЫЙ ПЕРИОД): ${overallAvgAqi !== null ? overallAvgAqi : '—'}
+ДАННЫЕ ЗА ВСЕ ДНИ (ОБЩИЙ ПЕРИОД: ПРОШЕДШИЕ ДНИ, СЕГОДНЯ И ПРОГНОЗ — ВСЕГО ${formatPromptNumber(totalDaysCount || 11)} ДН.):
+- СРЕДНИЙ ИНДЕКС EAQI ЗА ВСЕ ДНИ (ПОЛНЫЙ ПЕРИОД): ${overallAvgAqi !== null ? formatPromptNumber(overallAvgAqi) : '—'}
 - АБСОЛЮТНЫЙ ПИК ЗАГРЯЗНЕНИЯ ЗА ВСЕ ДНИ: ${maxStr}
 - АБСОЛЮТНЫЙ МИНИМУМ ЗА ВСЕ ДНИ: ${minStr}
 - Средний PM2.5 за все дни: ${formatVal(overallAvgPm25)}
@@ -278,19 +301,19 @@ ${allDaysLines}
 ИНСТРУКЦИЯ ПО ЗАПРОСАМ «ПОЛНАЯ АНАЛИТИКА» / «ЗА ВСЕ ДНИ» / «ЗА ВЕСЬ ПЕРИОД»:
 - Если пользователь просит полную аналитику, общую картину или показатели за все дни — СРАЗУ выдавай полную картину в одном ответе, объединяя архивный пик, среднее и прогноз!
 - Если пользователь спрашивает показатели «за все дни», «за весь период», «за всё время», общее среднее или общий пик за все дни — ОБЯЗАТЕЛЬНО используй блок «ДАННЫЕ ЗА ВСЕ ДНИ» выше!
-- Он объединяет прошедшие дни (архив), сегодняшний день и прогноз на будущее. Называй общее среднее значение (${overallAvgAqi !== null ? overallAvgAqi : '—'}) и абсолютный пик/минимум с указанием дня и времени!`;
+- Он объединяет прошедшие дни (архив), сегодняшний день и прогноз на будущее. Называй общее среднее значение (${overallAvgAqi !== null ? formatPromptNumber(overallAvgAqi) : '—'}) и абсолютный пик/минимум с указанием дня и времени!`;
     }
 
     let forecastBlock = '';
     if (pointAnalytics.forecast3Days && typeof pointAnalytics.forecast3Days === 'object') {
         const { days, periodAvgAqi, periodMinAqi, periodMaxAqi, periodAvgPm25 } = pointAnalytics.forecast3Days;
         const daysLines = Array.isArray(days)
-            ? days.map((d, i) => `  * День ${i + 1} (${d.dayLabel}): средний EAQI ${d.avgAqi !== null ? d.avgAqi : '—'} [${d.status}], диапазон ${d.minAqi !== null ? d.minAqi : '—'}–${d.maxAqi !== null ? d.maxAqi : '—'}, средний PM2.5: ${formatVal(d.avgPm25)}`).join('\n')
+            ? days.slice(0, 7).map((d, i) => `  * День ${i + 1} (${sanitizePromptText(d.dayLabel, 40)}): средний EAQI ${d.avgAqi !== null ? formatPromptNumber(d.avgAqi) : '—'} [${sanitizePromptText(d.status, 30)}], диапазон ${d.minAqi !== null ? formatPromptNumber(d.minAqi) : '—'}–${d.maxAqi !== null ? formatPromptNumber(d.maxAqi) : '—'}, средний PM2.5: ${formatVal(d.avgPm25)}`).join('\n')
             : '';
 
         forecastBlock = `\n
 ДАННЫЕ ПРОГНОЗА КАЧЕСТВА ВОЗДУХА НА 3 ДНЯ В ЭТОЙ ТОЧКЕ:
-- Сводка за 3-дневный период: средний EAQI = ${periodAvgAqi !== null ? periodAvgAqi : '—'}, минимум = ${periodMinAqi !== null ? periodMinAqi : '—'}, максимум = ${periodMaxAqi !== null ? periodMaxAqi : '—'}, средний PM2.5 = ${formatVal(periodAvgPm25)}
+- Сводка за 3-дневный период: средний EAQI = ${periodAvgAqi !== null ? formatPromptNumber(periodAvgAqi) : '—'}, минимум = ${periodMinAqi !== null ? formatPromptNumber(periodMinAqi) : '—'}, максимум = ${periodMaxAqi !== null ? formatPromptNumber(periodMaxAqi) : '—'}, средний PM2.5 = ${formatVal(periodAvgPm25)}
 ${daysLines}
 
 ИНСТРУКЦИЯ ПО ПРОГНОЗУ НА 3 ДНЯ:
@@ -298,7 +321,12 @@ ${daysLines}
 - КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО говорить «я не калькулятор» и отказываться предоставлять средние или экстремальные значения качества воздуха. Все расчеты уже произведены и даны тебе выше! Отвечай дружелюбно, информативно и в характере Аи.`;
     }
 
-    const timeLabel = pointAnalytics.selectedTimeInfo?.label || (time || 'текущий час');
+    const timeLabel = sanitizePromptText(pointAnalytics.selectedTimeInfo?.label || time || 'текущий час', 60);
+    const safeLocationName = sanitizePromptText(locationName, 120) || 'Выбранная точка на карте';
+    const safeLat = (lat !== null && lat !== undefined && Number.isFinite(Number(lat))) ? Number(lat).toFixed(4) : '—';
+    const safeLon = (lon !== null && lon !== undefined && Number.isFinite(Number(lon))) ? Number(lon).toFixed(4) : '—';
+    const safeAqi = (aqi !== null && aqi !== undefined && Number.isFinite(Number(aqi))) ? Number(aqi) : 'нет данных';
+    const safeUv = (uv !== null && uv !== undefined && Number.isFinite(Number(uv))) ? Number(uv) : '—';
     const timeKindNote = pointAnalytics.selectedTimeInfo?.kind === 'past'
         ? ' [ВНИМАНИЕ: пользователь выбрал точку в ПРОШЛОМ на таймлайне, это архивный замер!]'
         : (pointAnalytics.selectedTimeInfo?.kind === 'forecast'
@@ -307,9 +335,9 @@ ${daysLines}
 
     return `
 ДАННЫЕ ТЕКУЩЕЙ ВЫБРАННОЙ ТОЧКИ НА КАРТЕ:
-- Локация: ${locationName || 'Выбранная точка на карте'} (координаты: ${lat != null ? Number(lat).toFixed(4) : '—'}, ${lon != null ? Number(lon).toFixed(4) : '—'})
+- Локация: ${safeLocationName} (координаты: ${safeLat}, ${safeLon})
 - Время замера: ${timeLabel}${timeKindNote}
-- Индекс качества воздуха EAQI: ${aqi !== null && aqi !== undefined ? aqi : 'нет данных'} [Статус: ${aqiStatus}]
+- Индекс качества воздуха EAQI: ${safeAqi} [Статус: ${aqiStatus}]
 - Рекомендация для здоровья: ${aqiRec}
 - Концентрации загрязняющих веществ:
   * PM2.5 (мелкодисперсные частицы): ${formatVal(pm2_5)}
@@ -319,7 +347,7 @@ ${daysLines}
   * Приземный озон (O₃): ${formatVal(o3)}
   * Угарный газ (CO): ${formatVal(co)}
   * Пыль: ${formatVal(dust)}
-  * УФ-индекс: ${uv !== null && uv !== undefined ? uv : '—'}
+  * УФ-индекс: ${safeUv}
 ${historyBlock}
 ${allDaysBlock}
 ${forecastBlock}

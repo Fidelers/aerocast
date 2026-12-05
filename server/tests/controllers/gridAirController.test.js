@@ -435,6 +435,14 @@ describe('Controller: gridAirController', () => {
             expect(res.status).toHaveBeenCalledWith(500);
             expect(res.json).toHaveBeenCalledWith({ error: 'Failed to clear grid cache' });
         });
+
+        it('clearGridCache возвращает 400 для недопустимого паттерна (не grid_*)', async () => {
+            req.query = { pattern: '%' };
+            await gridAirController.clearGridCache(req, res);
+            expect(res.status).toHaveBeenCalledWith(400);
+            expect(res.json).toHaveBeenCalledWith({ error: 'Invalid cache pattern' });
+            expect(spatialCacheService.clearSpatialCache).not.toHaveBeenCalled();
+        });
     });
 
     describe('6. Обработка ошибок кэша и сетевых сбоев', () => {

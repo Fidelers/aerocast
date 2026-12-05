@@ -212,5 +212,23 @@ describe('Service: backupAirService.fetchAirQuality', () => {
                 .rejects
                 .toThrow('Request failed with status code 401');
         });
+
+        it('должен маскировать BACKUP_API_KEY (appid) и удалять config из ошибки Axios', async () => {
+            const leakyError = new Error(`Failed GET https://api.openweathermap.org/data/2.5/air_pollution/forecast?lat=1&lon=2&appid=${mockApiKey}`);
+            leakyError.config = { url: `https://api.openweathermap.org/data/2.5/air_pollution/forecast?appid=${mockApiKey}` };
+            axios.get.mockRejectedValue(leakyError);
+
+            let caught;
+            try {
+                await backupAirService.fetchAirQuality(lat, lon);
+            } catch (err) {
+                caught = err;
+            }
+
+            expect(caught).toBeDefined();
+            expect(caught.message).not.toContain(mockApiKey);
+            expect(caught.message).toContain('appid=[REDACTED]');
+            expect(caught.config).toBeUndefined();
+        });
     });
 });

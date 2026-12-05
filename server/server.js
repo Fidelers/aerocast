@@ -2,6 +2,8 @@ require('dotenv').config();
 
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
 
 const apiRoutes = require('./routes/api');
 const aiModule = require('./ai');
@@ -9,6 +11,13 @@ const db = require('./config/db');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
+
+if (process.env.TRUST_PROXY) {
+    app.set('trust proxy', process.env.TRUST_PROXY === 'true' ? 1 : process.env.TRUST_PROXY);
+}
+
+app.disable('x-powered-by');
+app.use(helmet());
 
 const rawOrigins = [
     process.env.FRONTEND_URL,
@@ -29,14 +38,31 @@ app.use(cors({
         } else {
             callback(new Error('Not allowed by CORS'));
         }
-    },
-    credentials: true
+    }
 }));
-app.use(express.json({ limit: '15mb' }));
-app.use(express.urlencoded({ extended: true, limit: '15mb' }));
 
-app.use('/api', apiRoutes);
-app.use('/api/ai', aiModule.routes);
+const apiLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 300,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => process.env.NODE_ENV === 'test'
+});
+
+const aiLimiter = rateLimit({
+    windowMs: 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    skip: () => process.env.NODE_ENV === 'test'
+});
+
+app.use('/api/ai/transcribe', express.json({ limit: '10mb' }));
+app.use(express.json({ limit: '256kb' }));
+app.use(express.urlencoded({ extended: true, limit: '256kb' }));
+
+app.use('/api', apiLimiter, apiRoutes);
+app.use('/api/ai', aiLimiter, aiModule.routes);
 
 app.get('/ping', (req, res) => {
     res.json({ message: 'Бэкенд на связи!' });
@@ -49,6 +75,9 @@ app.use((req, res) => {
 app.use((err, req, res, next) => {
     if (err.message === 'Not allowed by CORS') {
         return res.status(403).json({ error: 'CORS forbidden' });
+    }
+    if (err.type === 'entity.too.large' || err.status === 413) {
+        return res.status(413).json({ error: 'Payload too large' });
     }
     console.error('Unhandled server error:', err.message || err);
     res.status(500).json({ error: 'Internal server error' });

@@ -1,8 +1,33 @@
+const crypto = require('crypto');
 const express = require('express');
 const router = express.Router();
 
 const airController = require('../controllers/airController');
 const searchController = require('../controllers/searchController');
+
+function requireAdminKeyIfConfigured(req, res, next) {
+    const adminKey = process.env.ADMIN_API_KEY;
+    if (!adminKey) {
+        if (process.env.NODE_ENV === 'production') {
+            return res.status(403).json({ error: 'Admin endpoint is disabled without ADMIN_API_KEY' });
+        }
+        return next();
+    }
+
+    const headerKey = req.headers?.['x-admin-key'];
+    const authHeader = req.headers?.authorization;
+    const bearerKey = typeof authHeader === 'string' && authHeader.startsWith('Bearer ')
+        ? authHeader.slice(7).trim()
+        : '';
+    const provided = typeof headerKey === 'string' ? headerKey : bearerKey;
+
+    const expectedBuf = Buffer.from(adminKey, 'utf8');
+    const providedBuf = Buffer.from(provided, 'utf8');
+    if (expectedBuf.length !== providedBuf.length || !crypto.timingSafeEqual(expectedBuf, providedBuf)) {
+        return res.status(401).json({ error: 'Unauthorized' });
+    }
+    return next();
+}
 
 // Обертка для обработки асинхронных ошибок без падения процесса Express
 const asyncHandler = (fn) => async (req, res, next) => {
@@ -43,7 +68,7 @@ try {
             router.get('/air-quality/grid', asyncHandler(gridAirController.getGridAirQuality));
         }
         if (typeof gridAirController.clearGridCache === 'function') {
-            router.delete('/cache/grid', asyncHandler(gridAirController.clearGridCache));
+            router.delete('/cache/grid', requireAdminKeyIfConfigured, asyncHandler(gridAirController.clearGridCache));
         }
     }
 } catch (err) {

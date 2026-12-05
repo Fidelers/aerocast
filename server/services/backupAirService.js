@@ -83,7 +83,14 @@ async function fetchAirQuality(lat, lon) {
             }
         };
     } catch (error) {
-        throw error;
+        const sanitizedMessage = String(error?.message || 'Backup air service request failed')
+            .replace(/appid=[^&\s]+/gi, 'appid=[REDACTED]');
+        const sanitizedError = new Error(sanitizedMessage);
+        if (error?.code) sanitizedError.code = error.code;
+        if (error?.response?.status) {
+            sanitizedError.response = { status: error.response.status };
+        }
+        throw sanitizedError;
     }
 }
 

@@ -114,4 +114,21 @@ describe('aiController unit tests', () => {
             }
         }
     });
+
+    it('отклоняет слишком длинное message (> 4000 символов) и некорректный audio mimeType', async () => {
+        const resLong = { status: jest.fn().mockReturnThis(), json: jest.fn() };
+        await aiController.handleChat({ body: { message: 'а'.repeat(4001) } }, resLong);
+        expect(resLong.status).toHaveBeenCalledWith(400);
+
+        const resMime = { status: jest.fn().mockReturnThis(), json: jest.fn() };
+        await aiController.handleTranscribe({ body: { audio: 'dGVzdA==', mimeType: 'text/html' } }, resMime);
+        expect(resMime.status).toHaveBeenCalledWith(400);
+    });
+
+    it('getStatus не раскрывает внутренний URL endpoint', () => {
+        const res = { json: jest.fn() };
+        aiController.getStatus({}, res);
+        const payload = res.json.mock.calls[0][0];
+        expect(payload).not.toHaveProperty('endpoint');
+    });
 });

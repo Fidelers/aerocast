@@ -871,6 +871,11 @@ describe('aiService coverage boost', () => {
         const emptyErrRes = await aiService.sendChatMessage({ userMessage: 'привет' });
         expect(emptyErrRes.reply).toContain('Сеть недоступна');
 
+        axios.post.mockRejectedValueOnce(new Error('getaddrinfo ENOTFOUND llama-server'));
+        const maskedHostRes = await aiService.sendChatMessage({ userMessage: 'привет' });
+        expect(maskedHostRes.reply).not.toContain('llama-server');
+        expect(maskedHostRes.reply).toContain('Сервис временно недоступен');
+
         await aiService.sendChatMessage({
             userMessage: 'прогноз',
             forecastData: [{}]

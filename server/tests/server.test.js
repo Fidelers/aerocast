@@ -106,6 +106,17 @@ describe('Server: Root configuration', () => {
             );
         });
 
+        it('должен возвращать 413 при превышении лимита размера JSON тела (>256kb)', async () => {
+            const largePayload = JSON.stringify({ data: 'x'.repeat(300 * 1024) });
+            const res = await request(app)
+                .post('/ping')
+                .set('Content-Type', 'application/json')
+                .send(largePayload);
+
+            expect(res.status).toBe(413);
+            expect(res.body).toEqual({ error: 'Payload too large' });
+        });
+
         it('должен корректно обрабатывать ошибки без поля message (строки)', () => {
             const router = app.router || app._router;
             const errorHandler = router.stack.find(

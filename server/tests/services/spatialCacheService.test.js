@@ -249,6 +249,13 @@ describe('Service: spatialCacheService (Пространственное кэш�
             mockDb.run.mockResolvedValue(null);
             expect(await spatialCacheService.clearSpatialCache()).toBe(0);
         });
+
+        it('отклоняет небезопасные паттерны без префикса grid_ или со спецсимволами ReDoS', async () => {
+            await expect(spatialCacheService.clearSpatialCache('%')).rejects.toThrow('Invalid spatial cache pattern');
+            await expect(spatialCacheService.clearSpatialCache('air_%')).rejects.toThrow('Invalid spatial cache pattern');
+            await expect(spatialCacheService.clearSpatialCache('grid_(a+)+')).rejects.toThrow('Invalid spatial cache pattern');
+            expect(mockDb.run).not.toHaveBeenCalled();
+        });
     });
 
     describe('5. In-memory fallback (Отказоустойчивость при недоступности SQLite)', () => {

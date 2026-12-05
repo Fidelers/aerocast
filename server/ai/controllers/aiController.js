@@ -1,11 +1,29 @@
 const aiService = require('../services/aiService');
 const aiConfig = require('../config/aiConfig');
 
+const MAX_MESSAGE_LENGTH = 4000;
+const MAX_HISTORY_ITEMS = 20;
+const MAX_HISTORY_ITEM_LENGTH = 4000;
+const MAX_AUDIO_BASE64_LENGTH = 14 * 1024 * 1024;
+const ALLOWED_AUDIO_MIME_REGEX = /^audio\/(webm|wav|ogg|mp4|mpeg|aac)(?:;\s*codecs=[\w.,-]+)?$/i;
+
+function sanitizeHistory(rawHistory) {
+    if (!Array.isArray(rawHistory)) return [];
+    return rawHistory
+        .slice(-MAX_HISTORY_ITEMS)
+        .filter((item) => item && typeof item === 'object')
+        .map((item) => ({
+            role: item.role === 'assistant' ? 'assistant' : 'user',
+            content: typeof item.content === 'string'
+                ? item.content.slice(0, MAX_HISTORY_ITEM_LENGTH)
+                : String(item.content ?? '').slice(0, MAX_HISTORY_ITEM_LENGTH)
+        }));
+}
 
 async function handleChat(req, res) {
-    const ctx = req.body.appContext || {};
+    const ctx = (req.body.appContext && typeof req.body.appContext === 'object') ? req.body.appContext : {};
     const message = req.body.message;
-    const history = req.body.history || ctx.history;
+    const history = req.body.history !== undefined ? req.body.history : ctx.history;
     const currentLayer = req.body.currentLayer || ctx.currentLayer;
     const isColorBlind = req.body.isColorBlind !== undefined ? req.body.isColorBlind : ctx.isColorBlind;
     const colorBlindType = req.body.colorBlindType || ctx.colorBlindType;
@@ -17,15 +35,22 @@ async function handleChat(req, res) {
         return res.status(400).json({ error: 'Поле message обязательно и не должно быть пустым.' });
     }
 
+    const trimmedMessage = message.trim();
+    if (trimmedMessage.length > MAX_MESSAGE_LENGTH) {
+        return res.status(400).json({ error: `Сообщение слишком длинное (максимум ${MAX_MESSAGE_LENGTH} символов).` });
+    }
+
     try {
         const result = await aiService.sendChatMessage({
-            userMessage: message.trim(),
-            history: Array.isArray(history) ? history : [],
+            userMessage: trimmedMessage,
+            history: sanitizeHistory(history),
             currentLayer,
             isColorBlind,
             colorBlindType,
             theme,
-            pointAnalytics,
+            pointAnalytics: (pointAnalytics && typeof pointAnalytics === 'object' && !Array.isArray(pointAnalytics))
+                ? pointAnalytics
+                : undefined,
             isFollowUpAnalytics: Boolean(isFollowUpAnalytics)
         });
 
@@ -49,10 +74,20 @@ async function handleTranscribe(req, res) {
         return res.status(400).json({ error: 'Поле audio обязательно и должно содержать base64-строку.' });
     }
 
+    const trimmedAudio = audio.trim();
+    if (trimmedAudio.length > MAX_AUDIO_BASE64_LENGTH) {
+        return res.status(400).json({ error: 'Аудиофайл превышает допустимый размер.' });
+    }
+
+    const resolvedMime = mimeType || 'audio/webm';
+    if (typeof resolvedMime !== 'string' || !ALLOWED_AUDIO_MIME_REGEX.test(resolvedMime.trim())) {
+        return res.status(400).json({ error: 'Неподдерживаемый MIME-тип аудио.' });
+    }
+
     try {
         const text = await aiService.transcribeAudio({
-            audioBase64: audio.trim(),
-            mimeType: mimeType || 'audio/webm'
+            audioBase64: trimmedAudio,
+            mimeType: resolvedMime.trim()
         });
 
         res.json({
@@ -69,8 +104,7 @@ function getStatus(req, res) {
     res.json({
         status: 'ok',
         model: aiConfig.model,
-        hasApiKey: Boolean(aiConfig.apiKey && aiConfig.apiKey.trim().length > 5),
-        endpoint: aiConfig.baseURL
+        hasApiKey: Boolean(aiConfig.apiKey && aiConfig.apiKey.trim().length > 5)
     });
 }
 

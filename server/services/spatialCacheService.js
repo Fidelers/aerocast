@@ -116,8 +116,15 @@ async function setSpatialCache(cacheKey, gridData, ttlSeconds = 3600) {
 
 
 async function clearSpatialCache(pattern = 'grid_%') {
+    if (typeof pattern !== 'string' || !/^grid_[a-zA-Z0-9_%.-]{0,64}$/.test(pattern)) {
+        throw new Error('Invalid spatial cache pattern');
+    }
+
     let memDeleted = 0;
-    const regex = new RegExp('^' + pattern.replace(/%/g, '.*') + '$');
+    const escapedPattern = pattern
+        .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        .replace(/%/g, '.*');
+    const regex = new RegExp('^' + escapedPattern + '$');
 
     for (const key of _memCache.keys()) {
         if (regex.test(key)) {

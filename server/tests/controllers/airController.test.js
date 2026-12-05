@@ -636,5 +636,16 @@ describe('Controller: airController.getAirQuality', () => {
             expect(res.status).toHaveBeenCalledWith(500);
             expect(res.json).toHaveBeenCalledWith({ error: 'Failed to determine location' });
         });
+
+        it('игнорирует невалидный X-Forwarded-For с инъекцией пути', async () => {
+            req = { headers: { 'x-forwarded-for': '8.8.8.8/evil?x=1' } };
+            axios.get.mockResolvedValueOnce({
+                data: { success: true, latitude: 55.75, longitude: 37.61, city: 'Москва' }
+            });
+
+            await airController.locateByIp(req, res);
+
+            expect(axios.get).toHaveBeenCalledWith('https://ipwho.is/', { timeout: 3500 });
+        });
     });
 });

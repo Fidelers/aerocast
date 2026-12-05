@@ -180,7 +180,11 @@ async function getMicroGrid(req, res) {
 
 async function clearGridCache(req, res) {
     try{
-        const pattern = req.query?.pattern || 'grid_%';
+        const rawPattern = req.query?.pattern;
+        const pattern = rawPattern === undefined ? 'grid_%' : rawPattern;
+        if (typeof pattern !== 'string' || !/^grid_[a-zA-Z0-9_%.-]{0,64}$/.test(pattern)) {
+            return res.status(400).json({ error: 'Invalid cache pattern' });
+        }
         const deletedCount = await spatialCacheService.clearSpatialCache(pattern);
         return res.status(200).json({
             message: 'Grid cache cleared successfully',

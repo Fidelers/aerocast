@@ -24,7 +24,7 @@ services:
       dockerfile: docker/jev-service/Dockerfile
     container_name: jev-service
     ports:
-      - "8001:8001"
+      - "127.0.0.1:8001:8001"
     volumes:
       - ./models:/models
       - ./docker/jev-service/server.py:/app/server.py
@@ -46,7 +46,7 @@ services:
     container_name: llama-server
     restart: unless-stopped
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     volumes:
       - ./models:/models
     command: >

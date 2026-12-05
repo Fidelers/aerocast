@@ -803,7 +803,7 @@ async function sendChatMessage({
         }
     }
 
-    const cleanUserMessage = String(userMessage || '').trim();
+    const cleanUserMessage = String(userMessage || '').trim().slice(0, 4000);
     const cityQuery = isFollowUpAnalytics ? null : extractCityIntent(cleanUserMessage);
 
     if (process.env.JEV_ENABLED !== 'false' && !isFollowUpAnalytics) {
@@ -885,7 +885,7 @@ async function sendChatMessage({
         { role: 'system', content: promptManager.getSystemPrompt(effectivePointAnalytics) },
         ...slicedHistory.map((m) => ({
             role: m.role === 'assistant' ? 'assistant' : 'user',
-            content: String(m.content || '')
+            content: String(m.content || '').slice(0, 4000)
         })),
         { role: 'user', content: cleanUserMessage }
     ];
@@ -906,7 +906,7 @@ async function sendChatMessage({
             payload.repetition_penalty = aiConfig.repeatPenalty;
         }
 
-        const response = await retry(() => axios.post(
+        let response = await retry(() => axios.post(
             `${aiConfig.baseURL}/chat/completions`,
             payload,
             {
@@ -917,8 +917,28 @@ async function sendChatMessage({
             }
         ));
 
-        const choice = response.data?.choices?.[0];
+        let choice = response.data?.choices?.[0];
         let reply = choice?.message?.content || '';
+        const stripEmptyCheck = (raw) => String(raw || '')
+            .replace(/<think>[\s\S]*?<\/think>/gi, '')
+            .replace(/[\[(](?:mood|мood|настроение|emotion):\s*[a-zA-Zа-яА-ЯёЁ_-]+[\])]/gi, '')
+            .trim();
+
+        if (!stripEmptyCheck(reply) && process.env.NODE_ENV !== 'test') {
+            response = await retry(() => axios.post(
+                `${aiConfig.baseURL}/chat/completions`,
+                payload,
+                {
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    timeout: aiConfig.timeoutMs
+                }
+            ));
+            choice = response.data?.choices?.[0];
+            reply = choice?.message?.content || '';
+        }
+
         let emotion = 'idle';
 
         const moodRegex = /[\[(](?:mood|мood|настроение|emotion):\s*([a-zA-Zа-яА-ЯёЁ_-]+)[\])]/i;
@@ -1460,10 +1480,12 @@ async function sendChatMessage({
         }
 
         const status = err.response?.status;
-        const errMsg = err.response?.data?.error?.message || err.response?.data?.error || err.message;
+        const rawErrMsg = err.response?.data?.error?.message || err.response?.data?.error || err.message;
+        const isInternalNetworkError = typeof rawErrMsg === 'string' && /(?:ECONNREFUSED|ENOTFOUND|ETIMEDOUT|ECONNRESET|EAI_AGAIN|\b(?:\d{1,3}\.){3}\d{1,3}\b|llama-server|localhost:\d+)/i.test(rawErrMsg);
+        const safeErrMsg = isInternalNetworkError ? 'Сервис временно недоступен' : rawErrMsg;
 
         return {
-            reply: `Не удалось связаться с локальной моделью (${status || 'timeout'}): ${errMsg || 'Сеть недоступна'}.`,
+            reply: `Не удалось связаться с локальной моделью (${status || 'timeout'}): ${safeErrMsg || 'Сеть недоступна'}.`,
             model: aiConfig.model,
             emotion: 'alert',
             error: true
