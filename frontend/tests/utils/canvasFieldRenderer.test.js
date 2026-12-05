@@ -595,6 +595,72 @@ describe('canvasFieldRenderer (Попиксельный рендерер цве�
             const color = interpolateAqiColor(50, 200, { colorBlind: true, colorBlindType: 'unknown_type' });
             expect(color.a).toBe(200);
         });
+
+        it('покрывает Uint32Array edge-ветки (pixelMask, NaN, <=firstAqi, >=lastAqi, onlyPollution), скалярный fallback и кэш маски с drawImage', () => {
+            // 1. Uint32Array путь с pixelMask, NaN, крайними значениями
+            const gridU32 = new Float32Array([10, 99, Number.NaN, 50]);
+            const imgU32 = { data: new Uint8ClampedArray(16) };
+            const mask = new Uint8Array([0, 1, 1, 1]);
+            renderFieldToBuffer(gridU32, imgU32, 2, 2, { pixelMask: mask, alpha: 180 });
+            expect(imgU32.data[3]).toBe(0);      // masked out -> 0
+            expect(imgU32.data[4]).toBe(213);    // >= lastAqi
+            expect(imgU32.data[11]).toBe(0);     // NaN -> transparent
+            expect(imgU32.data[15]).toBe(180);   // normal pixel
+
+            // onlyPollution c >= lastAqi в buf32
+            const imgPol = { data: new Uint8ClampedArray(8) };
+            renderFieldToBuffer(new Float32Array([15, 110]), imgPol, 2, 1, { onlyPollution: true, alpha: 200 });
+            expect(imgPol.data[3]).toBe(0);
+            expect(imgPol.data[7]).toBe(200);
+
+            // 2. Скалярный fallback при обычном Array вместо Uint8ClampedArray (imgData.data не выровненный буфер)
+            const scalarArr = new Array(16).fill(0);
+            renderFieldToBuffer(gridU32, { data: scalarArr }, 2, 2, { pixelMask: mask, onlyPollution: false });
+            expect(scalarArr[3]).toBe(0);
+            expect(scalarArr[4]).toBe(213);
+            expect(scalarArr[11]).toBe(0);
+            const scalarPol = new Array(8).fill(0);
+            renderFieldToBuffer(new Float32Array([15, 50]), { data: scalarPol }, 2, 1, { onlyPollution: true });
+            expect(scalarPol[3]).toBe(0);
+            expect(scalarPol[7]).toBeGreaterThan(0);
+
+            // 3. Реальная ветка maskCanvas + getImageData + ctx.drawImage в renderFieldToCanvas и clipCanvasToPolygons
+            const origCreateElement = document.createElement.bind(document);
+            const offCtx = {
+                beginPath: vi.fn(),
+                moveTo: vi.fn(),
+                lineTo: vi.fn(),
+                closePath: vi.fn(),
+                fill: vi.fn(),
+                getImageData: vi.fn(() => ({ data: new Uint8ClampedArray([0, 0, 0, 255, 0, 0, 0, 0, 0, 0, 0, 255, 0, 0, 0, 255]) }))
+            };
+            const mainCtx = {
+                createImageData: vi.fn(() => ({ data: new Uint8ClampedArray(16) })),
+                putImageData: vi.fn(),
+                save: vi.fn(),
+                beginPath: vi.fn(),
+                fill: vi.fn(),
+                drawImage: vi.fn(),
+                restore: vi.fn()
+            };
+            const offCanvas = { width: 0, height: 0, getContext: vi.fn(() => offCtx) };
+            vi.spyOn(document, 'createElement').mockImplementation((tag) => (tag === 'canvas' ? offCanvas : origCreateElement(tag)));
+
+            const targetCanvas = { width: 2, height: 2, getContext: vi.fn(() => mainCtx), toDataURL: () => 'data:ok' };
+            const polygons = [[[0.1, 0.1], [0.9, 0.1], [0.5, 0.9]]];
+            const res = renderFieldToCanvas(targetCanvas, [{ lat: 0.5, lon: 0.5, value: 40 }], [0, 0, 1, 1], {
+                width: 2,
+                height: 2,
+                maskPolygons: polygons
+            });
+            expect(res.toDataUrl()).toBe('data:ok');
+
+            // Проверка drawImage при прямом вызове clipCanvasToPolygons с теми же полигонами
+            clipCanvasToPolygons(mainCtx, polygons, [0, 0, 1, 1], 2, 2);
+            expect(mainCtx.drawImage).toHaveBeenCalled();
+
+            vi.restoreAllMocks();
+        });
     });
 });
 

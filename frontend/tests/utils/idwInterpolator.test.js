@@ -517,6 +517,47 @@ describe('idwInterpolator (Математическая модель IDW)', () =
             );
             expect(grid[0]).toBe(42);
         });
+
+        it('покрывает кэширование матрицы весов (totalPixels >= 10000), pixelMask, перестройку при смене геометрии и > 1 чанка весов', () => {
+            const pts = [
+                { lat: 55.0, lon: 37.0, european_aqi: [15, 45, 75] },
+                { lat: 55.5, lon: 37.5, european_aqi: [25, 55, 85] },
+                { lat: 56.0, lon: 38.0, european_aqi: [35, 65, 95] }
+            ];
+            const bbox = [36.5, 54.5, 38.5, 56.5];
+            const pixelMask = new Uint8Array(100 * 100).fill(1);
+            pixelMask[0] = 0;
+
+            const g0 = interpolateGrid(pts, 100, 100, bbox, { timeIndex: 0, maxRadius: 2, decayRadius: 0.3, bgVal: 20, pixelMask });
+            expect(g0[0]).toBe(0);
+            expect(g0[5050]).toBeGreaterThan(0);
+
+            // Повторный вызов по тем же точкам с другим timeIndex идёт через weight-cache
+            const g1 = interpolateGrid(pts, 100, 100, bbox, { timeIndex: 1, maxRadius: 2, decayRadius: 0.3, bgVal: 20, pixelMask });
+            expect(g1[5050]).toBeGreaterThan(g0[5050]);
+
+            // Мутация координаты точки на том же массиве сбрасывает weight-cache (geomMatches = false)
+            pts[0].lat = 55.01;
+            const g2 = interpolateGrid(pts, 100, 100, bbox, { timeIndex: 2, maxRadius: 2, decayRadius: 0.3, bgVal: 20, pixelMask });
+            expect(g2[5050]).toBeGreaterThan(g1[5050]);
+
+            // Exact match и пустой/nearest fallback при totalPixels >= 10000 (bgWeight = 0)
+            const exactGrid = interpolateGrid(
+                [{ lat: 54.5, lon: 36.5, european_aqi: [99] }, { lat: 55.5, lon: 37.5, european_aqi: [11] }],
+                100, 100, bbox, { timeIndex: 0, useMercator: false, maxRadius: 0.05, bgVal: 12 }
+            );
+            expect(exactGrid[9999]).toBe(12);
+
+            // Массовый тест на > 65536 пар весов (multi-chunk TypedArray сборка) и повторное использование без pixelMask
+            const densePts = Array.from({ length: 10 }, (_, idx) => ({
+                lat: 55 + idx * 0.1,
+                lon: 37 + idx * 0.1,
+                european_aqi: [20 + idx, 40 + idx]
+            }));
+            const large0 = interpolateGrid(densePts, 100, 100, bbox, { timeIndex: 0, useMercator: false });
+            const large1 = interpolateGrid(densePts, 100, 100, bbox, { timeIndex: 1, useMercator: false });
+            expect(large1[5000]).toBeGreaterThan(large0[5000]);
+        });
     });
 });
 

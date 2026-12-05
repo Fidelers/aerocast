@@ -230,5 +230,21 @@ describe('Service: backupAirService.fetchAirQuality', () => {
             expect(caught.message).toContain('appid=[REDACTED]');
             expect(caught.config).toBeUndefined();
         });
+
+        it('использует fallback-сообщение и копирует error.code без response', async () => {
+            axios.get.mockRejectedValue({ code: 'ECONNABORTED' });
+
+            let caught;
+            try {
+                await backupAirService.fetchAirQuality(lat, lon);
+            } catch (err) {
+                caught = err;
+            }
+
+            expect(caught).toBeDefined();
+            expect(caught.message).toBe('Backup air service request failed');
+            expect(caught.code).toBe('ECONNABORTED');
+            expect(caught.response).toBeUndefined();
+        });
     });
 });

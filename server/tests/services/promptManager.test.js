@@ -230,5 +230,15 @@ describe('promptManager', () => {
             expect(res).not.toContain('<script>');
             expect(res).toContain('Москва');
         });
+
+        it('корректно обрабатывает null/undefined строковые поля через sanitizePromptText', () => {
+            const res = formatPointAnalyticsContext({
+                locationName: null,
+                time: undefined,
+                aqi: 10
+            });
+            expect(res).toContain('Выбранная точка на карте');
+            expect(res).toContain('текущий час');
+        });
     });
 });

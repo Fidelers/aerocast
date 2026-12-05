@@ -10,8 +10,8 @@
 [![MapLibre GL 6](https://img.shields.io/badge/Map-MapLibre%20GL%206-396afc?style=flat-square&logo=maplibre)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/frontend/src/components/MapComponent.jsx)
 [![Express 5](https://img.shields.io/badge/Backend-Express%205%20%7C%20Node.js%2020+-339933?style=flat-square&logo=node.js)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/package.json)
 [![SQLite WAL](https://img.shields.io/badge/Database-SQLite%203%20(WAL)-003b57?style=flat-square&logo=sqlite)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/config/db.js)
-[![Tests Passing](https://img.shields.io/badge/Tests-1%20513%20Unit%20PASS%20%2B%20311%20AI%20E2E-success?style=flat-square&logo=jest)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/tests)
-[![Code Coverage](https://img.shields.io/badge/Coverage-99.5%25%20Backend%20%7C%20Frontend-brightgreen?style=flat-square)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/tests)
+[![Tests Passing](https://img.shields.io/badge/Tests-1%20523%20Unit%20PASS%20%2B%20311%20AI%20E2E-success?style=flat-square&logo=jest)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/tests)
+[![Code Coverage](https://img.shields.io/badge/Coverage-99.7%25%20Backend%20%7C%2099.4%25%20Frontend-brightgreen?style=flat-square)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/tests)
 [![AI Architecture](https://img.shields.io/badge/Dual--Circuit%20AI-System%201%20%2B%20System%202-7928ca?style=flat-square&logo=openai)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/ai)
 [![License: ISC](https://img.shields.io/badge/License-ISC-blue?style=flat-square)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/README.md#-%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F)
 
@@ -58,7 +58,7 @@
 - **Картографический движок MapLibre GL 6 (WebGL):** аппаратный рендеринг векторных и растровых карт (OpenStreetMap и ESRI Satellite) с наложением растрового поля интерполяции концентраций методом обратно взвешенных расстояний (IDW) и маскированием строго по полигонам государственной границы РФ 2026 года с непрерывным отображением Чукотки через 180° антимеридиан.
 - **Инклюзивность и доступность:** Светлая/Тёмная темы, 4 палитры для людей с нарушениями цветовосприятия (*Okabe-Ito, Дейтеранопия, Протанопия, Тританопия*), распознавание речи (STT Web Speech API / Whisper) и озвучивание ответов (TTS).
 - **Экспорт аналитики:** выгрузка данных в CSV (с кодировкой UTF-8 BOM для Microsoft Excel), структурированный JSON со сводной статистикой и генерация PNG-графиков динамики высокого разрешения.
-- **Надежность, безопасность и качество:** усиленный серверный контур (`helmet`, `express-rate-limit`, санитизация промптов и кеша, опциональный `ADMIN_API_KEY`, non-root Docker), **1 513 автоматизированных unit- и интеграционных тестов** (535 бэкенд с покрытием **99.54% Statements / 98.97% Branches / 99.39% Functions / 99.66% Lines** + 978 фронтенд) и **311 сквозных E2E-сценариев ИИ** (`JEV`, `Gemma`, `Guardrails`).
+- **Надежность, безопасность и скорость:** усиленный серверный контур (`helmet`, `express-rate-limit`, санитизация промптов и кеша, опциональный `ADMIN_API_KEY`, non-root Docker), ускоренный стек (L1-кэширование в памяти + `gzip` + `ETag 304`, кэширование весов IDW, KV-кэш промпта и `-fa on`/`-np 2` для Gemma 4, 2-воркерный пул `jev-service`), **1 523 автоматизированных unit- и интеграционных теста** (542 бэкенд с покрытием **99.66% Stmts / 99.05% Branch / 99.40% Funcs / 99.79% Lines** + 981 фронтенд с покрытием **99.37% Stmts / 99.24% Branch / 100% Funcs / 99.61% Lines**) и **311 сквозных E2E-сценариев ИИ** (`JEV`, `Gemma`, `Guardrails`).
 
 **Разработка:** команда студентов факультета информатики, математики и экономики КГПИ КемГУ (г. Новокузнецк) под руководством **Николаева Артёма Дмитриевича** (автор проекта, ведущий Fullstack-разработчик и архитектор).
 
@@ -76,7 +76,7 @@
 | **System 1 AI** | **Jev-Style-0.8B-Decision-v3** (C++ libllama + FastAPI) | Считывание логитов за 15–35 мс, Guardrails, переключение UI |
 | **System 2 AI** | **Gemma-4-E2B-it-Q4_K_M** (`llama-server` CUDA) | Локальная рассуждающая LLM, метеоаналитика, маскот Ая |
 | **Внешние API** | **Open-Meteo Air Quality** + **OpenWeatherMap** | Основной и резервный каскад источников метеоданных |
-| **Тестирование** | **Vitest 5**, **Jest 30**, **Supertest 7**, **E2E Eval Suite** | 1 513 unit-тестов (978 фронтенд, 535 бэкенд) + 311 сквозных E2E-сценариев ИИ (JEV, Gemma, Guardrails) |
+| **Тестирование** | **Vitest 5**, **Jest 30**, **Supertest 7**, **E2E Eval Suite** | 1 523 unit-теста (981 фронтенд, 542 бэкенд) + 311 сквозных E2E-сценариев ИИ (JEV, Gemma, Guardrails) |
 | **Инфраструктура** | **Docker**, **Docker Compose**, PowerShell / Bash CLI | Контейнеризация и оркестрация стека, GPU passthrough (CDI/CUDA) |
 
 ---
@@ -114,7 +114,7 @@ aerocast/
 │   │   │   └── timeUtils.js                # Синхронизация времени ISO-8601 (перевод из UTC в пояс пользователя)
 │   │   ├── App.jsx                         # Корневой координатор состояния и окон
 │   │   └── types.js                        # Шкала EAQI, градации уровней, палитры цветовой слепоты
-│   ├── tests/                              # 41 тестовый сьют Vitest (978 тестов, 100% PASS, 100% Coverage)
+│   ├── tests/                              # 41 файл тестов Vitest (981 тест, 100% PASS, 99.37% Stmts Coverage)
 │   ├── vite.config.js
 │   └── package.json
 │
@@ -129,7 +129,7 @@ aerocast/
 │   │   │   ├── aiService.js                # Интеграция с llama-server, постобработка, fallback
 │   │   │   ├── jevClient.js                # HTTP-клиент к микросервису jev-service (FastAPI)
 │   │   │   └── promptManager.js            # Ролевой промпт Аи, системный контекст, метеоанализ
-│   │   └── tests/                          # E2E Evaluation Suite (255 сценариев: Jev + Gemma)
+│   │   └── tests/                          # E2E Evaluation Suite (311 сценариев: 95 Jev + 160 Gemma + 56 Guardrails)
 │   ├── config/                             # db.js (SQLite WAL, индексы, миграции)
 │   ├── controllers/                        # airController.js, gridAirController.js, searchController.js
 │   ├── routes/                             # api.js (маршруты /api/air, /api/search, /api/locate-me)
@@ -144,7 +144,7 @@ aerocast/
 │   │   ├── spatialCacheService.js          # Квантование координат (0.2°) и spatial-кэш сеток
 │   │   ├── timeUtils.js                    # Валидация и форматирование меток времени
 │   │   └── macroGridPoints550.json         # Координаты 550 опорных точек макро-сетки РФ
-│   ├── tests/                              # 25 тестовых сьютов Jest (535 тестов, 100% PASS, ~99.5% Coverage)
+│   ├── tests/                              # 25 тестовых сьютов Jest (542 теста, 100% PASS, 99.66% Stmts Coverage)
 │   ├── .env.example                        # Образец конфигурационных переменных
 │   ├── Dockerfile                          # Контейнеризация бэкенда Express (non-root USER node)
 │   ├── server.js                           # Точка входа Express, Helmet, Rate-Limit, CORS, Graceful Shutdown
@@ -717,17 +717,17 @@ RED (Падающий тест) ───> GREEN (Минимальный раб�
 ```
 ====================================================================================================
  ИТОГОВЫЙ СТАТУС ВЕРИФИКАЦИИ СИСТЕМЫ:
-   • Бэкенд (Jest + Supertest):          25 сьютов, 535 тестов  ──> 100% PASS (99.54% Stmts / 98.97% Branch / 99.39% Funcs / 99.66% Lines)
-   • Фронтенд (Vitest + RTL):            41 файл,   978 тестов  ──> PASS
-   • ИИ E2E Eval — System 1 (Jev):       95 сценариев           ──> 95/95 PASS (100%, ср. 249 мс)
-   • ИИ E2E Eval — System 2 (Gemma):     160 сценариев          ──> 157/160 (98.1%, ср. 3414 мс; app_knowledge 21/21 после правки промпта)
-   • ИИ E2E Eval — Guardrails:           56 сценариев           ──> 53/56 (94.6%, ср. 1253 мс; 0 обходов безопасности)
+   • Бэкенд (Jest + Supertest):          25 сьютов, 542 теста   ──> 100% PASS (99.66% Stmts / 99.05% Branch / 99.40% Funcs / 99.79% Lines)
+   • Фронтенд (Vitest + RTL):            41 файл,   981 тест    ──> 100% PASS (99.37% Stmts / 99.24% Branch / 100% Funcs / 99.61% Lines)
+   • ИИ E2E Eval — System 1 (Jev):       95 сценариев           ──> 95/95 PASS (100.0%, ср. 223 мс)
+   • ИИ E2E Eval — System 2 (Gemma):     160 сценариев          ──> 159/160 (99.4%, ср. 3319 мс)
+   • ИИ E2E Eval — Guardrails:           56 сценариев           ──> 52/56 (92.9%, ср. 1225 мс)
    ────────────────────────────────────────────────────────────────────────────────────────────────
-   ИТОГО:                                1 513 unit-тестов + 311 сквозных E2E-сценариев ИИ
+   ИТОГО:                                1 523 unit-теста + 311 сквозных E2E-сценариев ИИ
 ====================================================================================================
 ```
 
-### 1. Тесты серверной части (Jest — 535 тестов, 100% PASS):
+### 1. Тесты серверной части (Jest — 542 теста, 100% PASS):
 ```bash
 cd server
 npm test               # разовый запуск всех тестов бэкенда
@@ -735,7 +735,7 @@ npm run test:watch     # интерактивный watch-режим разра�
 npm run test:coverage  # запуск со сбором полного отчета покрытия Jest
 ```
 
-### 2. Тесты клиентской части (Vitest — 978 тестов):
+### 2. Тесты клиентской части (Vitest — 981 тест, 100% PASS):
 ```bash
 cd frontend
 npm test               # разовый запуск всех сьютов Vitest

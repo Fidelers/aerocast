@@ -1,5 +1,6 @@
 import json
 import os
+import queue
 import sys
 import threading
 import traceback
@@ -20,74 +21,140 @@ except ImportError as e:
 
 app = FastAPI(title="AeroCast Jev System 1 Decision Service")
 
-model_engine: Optional[JevStyleDecisionGGUF] = None
 _engine_lock = threading.Lock()
+_worker_pool: Optional[queue.LifoQueue] = None
+_all_engines: List[Any] = []
 MAX_QUESTIONS_PER_REQUEST = 32
 MAX_STATE_BYTES = 32768
+NUM_WORKERS = max(1, min(4, int(os.getenv("JEV_WORKERS", "2"))))
 
-def _init_engine_unlocked():
-    global model_engine
+
+def _create_engine_instance():
     gguf_path = MODEL_DIR / "Jev-Style-0.8B-Decision-v3-Q4_K_M.gguf"
     binary_path = Path("/app/bin/jev-score")
-    
+
     if not gguf_path.exists():
         raise RuntimeError(f"GGUF weights not found at: {gguf_path}")
     if not binary_path.exists():
         raise RuntimeError(f"jev-score binary not found at: {binary_path}")
 
-    if model_engine is not None:
-        try:
-            model_engine.close()
-        except Exception:
-            pass
-        model_engine = None
-
     gpu_layers = int(os.getenv("JEV_GPU_LAYERS", "99"))
-    num_threads = int(os.getenv("OMP_NUM_THREADS", "6"))
-    print(f"[JevService] Loading model from {MODEL_DIR} with {num_threads} threads, {gpu_layers} GPU layers (many_mode=exact)...", flush=True)
-    model_engine = JevStyleDecisionGGUF(
+    num_threads = int(os.getenv("OMP_NUM_THREADS", "4"))
+    many_mode = os.getenv("JEV_MANY_MODE", "batched").strip().lower()
+    if many_mode not in ("exact", "batched"):
+        many_mode = "exact"
+    flash_attn = os.getenv("JEV_FLASH_ATTN", "on").strip().lower()
+    if flash_attn not in ("on", "off", "auto"):
+        flash_attn = "auto"
+
+    return JevStyleDecisionGGUF(
         model_dir=str(MODEL_DIR),
         quant="Q4_K_M",
         gguf=str(gguf_path),
         binary=str(binary_path),
         n_gpu_layers=gpu_layers,
         threads=num_threads,
-        many_mode="exact",
-        stderr=sys.stderr
+        flash_attn=flash_attn,
+        many_mode=many_mode,
+        stderr=sys.stderr,
     )
-    print("[JevService] Jev-Style-0.8B ready for inference (mode=exact)!", flush=True)
+
+
+def _close_all_unlocked():
+    global _worker_pool, _all_engines
+    for eng in _all_engines:
+        try:
+            eng.close()
+        except Exception:
+            pass
+    _all_engines = []
+    _worker_pool = None
+
+
+def _init_pool_unlocked():
+    global _worker_pool, _all_engines
+    _close_all_unlocked()
+    print(
+        f"[JevService] Loading {NUM_WORKERS} worker(s) from {MODEL_DIR} "
+        f"(mode={os.getenv('JEV_MANY_MODE', 'batched')}, fa={os.getenv('JEV_FLASH_ATTN', 'on')})...",
+        flush=True,
+    )
+    pool = queue.LifoQueue(maxsize=NUM_WORKERS)
+    engines = []
+    try:
+        for _ in range(NUM_WORKERS):
+            eng = _create_engine_instance()
+            engines.append(eng)
+            pool.put(eng)
+    except Exception:
+        for eng in engines:
+            try:
+                eng.close()
+            except Exception:
+                pass
+        raise
+    _all_engines = engines
+    _worker_pool = pool
+    print(f"[JevService] {NUM_WORKERS} worker(s) ready for parallel inference!", flush=True)
+
 
 def init_engine():
     with _engine_lock:
-        _init_engine_unlocked()
+        _init_pool_unlocked()
+
 
 @app.on_event("startup")
 def load_model():
     init_engine()
 
+
 @app.on_event("shutdown")
 def unload_model():
-    global model_engine
     with _engine_lock:
-        if model_engine:
-            model_engine.close()
-            model_engine = None
+        _close_all_unlocked()
 
-def ensure_engine_healthy():
+
+def ensure_pool_ready() -> queue.LifoQueue:
     with _engine_lock:
-        if model_engine is None or getattr(model_engine, "proc", None) is None or model_engine.proc.poll() is not None:
-            print("[JevService] Scorer process dead or uninitialized, restarting engine...", flush=True)
-            _init_engine_unlocked()
-        return model_engine
+        if _worker_pool is None or not _all_engines:
+            _init_pool_unlocked()
+        return _worker_pool
+
+
+def _ensure_worker_alive(eng):
+    if eng is None or getattr(eng, "proc", None) is None or eng.proc.poll() is not None:
+        print("[JevService] Worker process dead, respawning worker...", flush=True)
+        try:
+            if eng is not None:
+                eng.close()
+        except Exception:
+            pass
+        new_eng = _create_engine_instance()
+        with _engine_lock:
+            try:
+                idx = _all_engines.index(eng)
+                _all_engines[idx] = new_eng
+            except ValueError:
+                _all_engines.append(new_eng)
+        return new_eng
+    return eng
+
 
 class ScoreManyRequest(BaseModel):
     state: Dict[str, Any]
     questions: List[Dict[str, Any]]
 
+
 @app.get("/health")
 def health():
-    ensure_engine_healthy()
-    return {"status": "ok", "model": "Jev-Style-0.8B-Decision-v3"}
+    pool = ensure_pool_ready()
+    eng = pool.get()
+    try:
+        eng = _ensure_worker_alive(eng)
+        return {"status": "ok", "model": "Jev-Style-0.8B-Decision-v3", "workers": NUM_WORKERS}
+    finally:
+        pool.put(eng)
+
 
 @app.post("/decide_many")
 def decide_many(req: ScoreManyRequest):
@@ -96,33 +163,29 @@ def decide_many(req: ScoreManyRequest):
     if len(json.dumps(req.state, ensure_ascii=False).encode("utf-8")) > MAX_STATE_BYTES:
         raise HTTPException(status_code=400, detail="State payload too large")
 
-    engine = ensure_engine_healthy()
-    
+    pool = ensure_pool_ready()
+    eng = pool.get()
     try:
-        # Валидация вопросов
+        eng = _ensure_worker_alive(eng)
         formatted_questions = [make_question(q) for q in req.questions]
-        
-        # Выполнение скоринга
-        results = engine.decide_many(req.state, formatted_questions)
-        
-        # Формирование ответа по ID вопросов
+        results = eng.decide_many(req.state, formatted_questions)
+
         response_data = {}
         for q_meta, res in zip(req.questions, results):
             q_id = q_meta.get("id", q_meta.get("ins"))
             response_data[q_id] = {
                 "answer": res.get("answer"),
                 "probabilities": res.get("probabilities"),
-                "top_probability": res.get("top_probability")
+                "top_probability": res.get("top_probability"),
             }
         return response_data
     except Exception as e:
         print(f"[JevService] Error during decide_many: {e}", file=sys.stderr, flush=True)
         traceback.print_exc()
-        # Если процесс упал, перезапускаем для следующих запросов
-        with _engine_lock:
-            if model_engine is not None and getattr(model_engine, "proc", None) is not None and model_engine.proc.poll() is not None:
-                try:
-                    _init_engine_unlocked()
-                except Exception as reinit_err:
-                    print(f"[JevService] Failed to auto-recover engine: {reinit_err}", file=sys.stderr, flush=True)
+        try:
+            eng = _ensure_worker_alive(eng)
+        except Exception as reinit_err:
+            print(f"[JevService] Failed to recover worker: {reinit_err}", file=sys.stderr, flush=True)
         raise HTTPException(status_code=500, detail="Internal inference error")
+    finally:
+        pool.put(eng)

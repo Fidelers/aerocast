@@ -7,7 +7,7 @@ services:
       - "3000:3000"
     environment:
       - LLM_BASE_URL=http://llama-server:8080/v1
-      - LLM_MAX_TOKENS=2048
+      - LLM_MAX_TOKENS=1024
       - LLM_MAX_CHAR_LIMIT=3000
       - JEV_BASE_URL=http://jev-service:8001
       - DB_PATH=/app/data/cache.db
@@ -31,6 +31,9 @@ services:
     environment:
       - OMP_NUM_THREADS=4
       - JEV_GPU_LAYERS=99
+      - JEV_WORKERS=2
+      - JEV_MANY_MODE=exact
+      - JEV_FLASH_ATTN=auto
       - PYTHONUNBUFFERED=1
     deploy:
       resources:
@@ -54,11 +57,14 @@ services:
       --host 0.0.0.0
       --port 8080
       -ngl 99
-      --ctx-size 12288
-      -n 2048
-      -np 1
-      --no-cache-prompt
-      --slot-prompt-similarity 0.0
+      --ctx-size 16384
+      -n 1024
+      -np 2
+      -fa on
+      -ctk q8_0
+      -ctv q8_0
+      --cache-prompt
+      --slot-prompt-similarity 0.3
       --no-context-shift
       --repeat-penalty 1.1
     deploy:

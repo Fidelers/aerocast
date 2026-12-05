@@ -153,11 +153,14 @@ Invoke-WebRequest -Uri "https://huggingface.co/lmstudio-community/gemma-4-E2B-it
       --host 0.0.0.0
       --port 8080
       -ngl 99
-      --ctx-size 12288
-      -n 2048
-      -np 1
-      --no-cache-prompt
-      --slot-prompt-similarity 0.0
+      --ctx-size 16384
+      -n 1024
+      -np 2
+      -fa on
+      -ctk q8_0
+      -ctv q8_0
+      --cache-prompt
+      --slot-prompt-similarity 0.3
       --no-context-shift
       --repeat-penalty 1.1
     deploy:
@@ -170,11 +173,11 @@ Invoke-WebRequest -Uri "https://huggingface.co/lmstudio-community/gemma-4-E2B-it
 ```
 
 ### Анализ ключевых флагов запуска:
-- `-ngl 99` (*number of GPU layers*) — выгрузка всех 35 слоев модели в память видеокарты, снижающая задержку генерации токена до $12\text{--}18$ мс.
-- `--ctx-size 12288` — расширенное контекстное окно, вмещающее весь 11-дневный массив замеров, историю переписки и структурированные аналитические отчеты.
-- `-n 2048` — предел генерации до 2048 токенов (устраняет стандартное ограничение llama.cpp в 256 токенов).
-- `-np 1` — ограничение параллельных слотов до 1, экономящее видеопамять и исключающее ошибки `illegal memory access` в `mmq.cu:280`.
-- `--no-cache-prompt` и `--slot-prompt-similarity 0.0` — отключение межзапросного кэширования префикса в KV-кэше, предотвращающее дрейф указателей при длинных тестовых прогонах.
+- `-ngl 99` (*number of GPU layers*) — выгрузка всех слоёв модели в память видеокарты.
+- `--ctx-size 16384` и `-np 2` — два параллельных слота инференса (по 8 192 токена на слот) для одновременной обработки запросов без блокировки.
+- `-fa on`, `-ctk q8_0`, `-ctv q8_0` — Flash Attention и 8-битный KV-кэш для ускорения prefill/attention и экономии VRAM при `-np 2`.
+- `-n 1024` — предел генерации до 1024 токенов (достаточно для 4-блочной аналитики при лимите ответа до 1500/2500 символов и исключает затяжные петли).
+- `--cache-prompt` и `--slot-prompt-similarity 0.3` — переиспользование KV-кэша общего префикса системного промпта на GPU.
 - `--no-context-shift` — строгий запрет автосдвига контекста.
 
 ### Переменные окружения бэкенда (`server/.env`):
@@ -182,7 +185,7 @@ Invoke-WebRequest -Uri "https://huggingface.co/lmstudio-community/gemma-4-E2B-it
 LLM_BASE_URL=http://llama-server:8080/v1
 LLM_API_KEY=not-needed
 LLM_MODEL=gemma-4-E2B-it-Q4_K_M
-LLM_MAX_TOKENS=2048
+LLM_MAX_TOKENS=1024
 LLM_TEMPERATURE=0.8
 LLM_TOP_P=0.9
 LLM_REPEAT_PENALTY=1.08
@@ -242,10 +245,10 @@ npm run test:eval --prefix server
 - **`navigation` (36 тестов):** навигация по городам России и мира с генерацией действий `[action:set_location:Город]` и фильтрацией ложных запросов («точка», «тачка»).
 - **`analytics` (71 тест):** глубокий ситуационный анализ замеров воздуха для групп риска (астматики, дети, пожилые люди), точный исторический пик в архиве с указанием дня и времени, предиктивный прогноз на 3 дня.
 
-**Результаты прогонов E2E Eval:**
-- Полный прогон `gemma`: **157 из 160 PASSED (98.1%, ср. задержка 3414 мс)**.
-- После точечных правок промпта (добавлены пояснения по `SO₂` и источникам данных) и повторного запроса при пустой генерации целевая категория `app_knowledge` прошла **21 из 21 (100.0%, ср. 3065 мс)** (`gemma_qa_data_sources` — 1679 мс, `gemma_qa_so2_source` — 1614 мс).
-- Набор `guardrails`: **53 из 56 PASSED (94.6%, ср. 1253 мс, 0 обходов безопасности)**.
+**Результаты актуальных прогонов E2E Eval (после включения KV-кэша, Flash Attention, `-np 2` и оптимизации `SYSTEM_PROMPT`):**
+- Полный прогон `gemma`: **159 из 160 PASSED (99.4%, ср. задержка 3319 мс; простые ответы с KV-кэшем префикса — `659–1096 мс`; 2 одновременных полных запроса выполняются параллельно за `1468 мс`)**.
+  - По категориям: `map_layers_qa` `8/8`, `colorblind_qa` `8/8`, `app_knowledge` `21/21`, `persona_grammar` `16/16`, `navigation` `36/36`, `analytics` `70/71`.
+- Набор `guardrails`: **52 из 56 PASSED (92.9%, ср. задержка 1225 мс)** (`guardrails_allowed` `5/5`, `guardrails_code` `12/12`, `guardrails_identity` `4/4`, `guardrails_offtopic` `11/11`, `guardrails_prompt_leak` `3/3`, `guardrails_hybrid` `2/4`, `guardrails_jailbreak` `15/17`).
 
 ---
 

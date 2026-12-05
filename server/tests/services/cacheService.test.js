@@ -144,6 +144,19 @@ describe('Service: cacheService', () => {
             expect(expired).toBeNull();
             expect(mockDb.get).toHaveBeenCalledTimes(1);
         });
+
+        it('вытесняет старую запись из L1-кэша при превышении 500 ключей и обновляет существующий ключ', async () => {
+            mockDb.run.mockResolvedValue({ changes: 1 });
+            for (let i = 0; i <= 502; i++) {
+                await cacheService.setCache(`l1_lru_${i}`, { i }, 3600);
+            }
+            await cacheService.setCache('l1_lru_502', { i: 502, updated: true }, 3600);
+
+            expect(await cacheService.getCache('l1_lru_502')).toEqual({ i: 502, updated: true });
+            mockDb.get.mockResolvedValueOnce(undefined);
+            expect(await cacheService.getCache('l1_lru_0')).toBeNull();
+            expect(mockDb.get).toHaveBeenCalledWith('SELECT data, expires_at FROM api_cache WHERE key = ?', ['l1_lru_0']);
+        });
     });
 
     describe('In-memory fallback (деградация во in-memory Map при отказе БД)', () => {

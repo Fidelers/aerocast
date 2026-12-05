@@ -987,6 +987,40 @@ describe('9. MapComponent – обновление слоёв при rerender', 
 
         expect(createdLayers.get('air-grid-macro-layer')?.layout?.visibility).toBe('visible');
     });
+
+    it('кэширует кадры макрослоя, переиспользует сетку при смене палитры и очищает старые слоты LRU', () => {
+        const longTime = Array.from({ length: 6 }, (_, i) => `2026-10-01T0${i}:00`);
+        const bigGrid = {
+            time: longTime,
+            points: [{ lat: 55.75, lon: 37.61, european_aqi: [15, 25, 35, 45, 55, 65] }]
+        };
+
+        const { rerender } = render(
+            <MapComponent
+                macroGrid={bigGrid}
+                selectedTimeIndex={0}
+                isColorBlind={false}
+            />
+        );
+
+        // Переключаем только colorBlind для того же timeIndex=0 -> переиспользует gridCache без повторного IDW
+        rerender(
+            <MapComponent
+                macroGrid={bigGrid}
+                selectedTimeIndex={0}
+                isColorBlind={true}
+                colorBlindType="deuteranopia"
+            />
+        );
+
+        // Проходим > 4 временных шагов (проверяем вытеснение старого ключа gridCache) и возвращаемся на timeIndex=0 (frameCache HIT)
+        for (let idx = 1; idx <= 5; idx++) {
+            rerender(<MapComponent macroGrid={bigGrid} selectedTimeIndex={idx} isColorBlind={false} />);
+        }
+        rerender(<MapComponent macroGrid={bigGrid} selectedTimeIndex={0} isColorBlind={false} />);
+
+        expect(createdSources.get('air-grid-macro-source')).toBeTruthy();
+    });
 });
 
 

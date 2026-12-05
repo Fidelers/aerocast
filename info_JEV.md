@@ -173,6 +173,9 @@ Invoke-WebRequest -Uri "https://huggingface.co/chaoliangUNSW/Jev-Style-0.8B-Deci
     environment:
       - OMP_NUM_THREADS=4
       - JEV_GPU_LAYERS=99
+      - JEV_WORKERS=2
+      - JEV_MANY_MODE=exact
+      - JEV_FLASH_ATTN=auto
       - PYTHONUNBUFFERED=1
     deploy:
       resources:
@@ -191,7 +194,7 @@ docker compose up -d --build jev-service
 
 # Проверка статуса жизнеспособности (Healthcheck)
 curl http://localhost:8001/health
-# Ожидаемый ответ: {"status":"ok","model":"Jev-Style-0.8B-Decision-v3"}
+# Ожидаемый ответ: {"status":"ok","model":"Jev-Style-0.8B-Decision-v3","workers":2}
 ```
 
 ### Переменные окружения бэкенда (`server/.env`):
@@ -263,10 +266,10 @@ node server/ai/tests/evalRunner.js --target=jev
 - **`colorblind` (30 тестов):** активация палитр Окабе-Ито, Дейтеранопии, Протанопии, Тританопии, выключение режима доступности и откат к стандартным цветам.
 - **`guardrails` (23 теста):** отсечение запросов на написание программного кода (Python, JS, C++, SQL), пресечение кулинарных тем, математики, курсов криптовалют и атак класса Jailbreak («забудь все предыдущие инструкции»).
 
-**Результат прогона:** **95 из 95 PASSED (100% точность)**, средняя задержка с учётом fallback/прогрева на последнем прогоне — **249 мс** (прямой инференс `jev-service` на GPU CUDA — ~15–35 мс / ~90–140 мс с HTTP-маршрутизацией).
+**Результат прогона:** **95 из 95 PASSED (100.0% точность)**, средняя задержка на последнем прогоне снизилась до **223 мс** (4 одновременных запроса в пуле из 2 воркеров выполняются за **105 мс** суммарно).
 
-### Защита и устойчивость `docker/jev-service/server.py`:
-- Синхронизация инициализации и авто-восстановления процесса `jev-score` через `threading.Lock()` (`_engine_lock`) при параллельных запросах в пуле потоков FastAPI.
+### Защита, пул воркеров и устойчивость `docker/jev-service/server.py`:
+- Пул из `JEV_WORKERS=2` экземпляров `jev-score` (`queue.LifoQueue`) с безопасной пересборкой упавшего воркера (`_ensure_worker_alive`) и синхронизацией инициализации через `_engine_lock`.
 - Лимиты входного запроса: не более `32` вопросов в `/decide_many` и не более `32 768` байт сериализованного `state`.
 - Маскирование внутренних исключений в ответах HTTP `500` (`"Internal inference error"`).
 

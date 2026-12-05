@@ -590,4 +590,16 @@ describe('Service: spatialCacheService (Пространственное кэш�
             const zeroEpochEntry = await spatialCacheService.getSpatialCacheEntry('zero_epoch_mem_key');
             expect(zeroEpochEntry.updatedAt).toBe(3600 * 1000);
         });
+
+        it('обновляет и вытесняет старые записи L1-кэша при превышении 64 ключей', async () => {
+            dbConfig.getDB.mockReturnValue(mockDb);
+            mockDb.run.mockResolvedValue({ changes: 1 });
+            for (let i = 0; i <= 65; i++) {
+                await spatialCacheService.setSpatialCache(`grid_lru_${i}`, { i }, 3600);
+            }
+            await spatialCacheService.setSpatialCache('grid_lru_65', { i: 65, refreshed: true }, 3600);
+            expect(await spatialCacheService.getSpatialCache('grid_lru_65')).toEqual({ i: 65, refreshed: true });
+            mockDb.get.mockResolvedValueOnce(undefined);
+            expect(await spatialCacheService.getSpatialCache('grid_lru_0')).toBeNull();
+        });
     });

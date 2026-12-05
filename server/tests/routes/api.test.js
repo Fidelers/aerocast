@@ -355,5 +355,19 @@ describe('Routes: API', () => {
             const resDel = await request(testApp).delete('/api/cache/grid');
             expect(resDel.status).toBe(404);
         });
+
+        it('блокирует DELETE /api/cache/grid в production без ADMIN_API_KEY (403)', async () => {
+            const prevEnv = process.env.NODE_ENV;
+            const prevKey = process.env.ADMIN_API_KEY;
+            process.env.NODE_ENV = 'production';
+            delete process.env.ADMIN_API_KEY;
+            try {
+                const res = await request(app).delete('/api/cache/grid');
+                expect(res.status).toBe(403);
+            } finally {
+                process.env.NODE_ENV = prevEnv;
+                if (prevKey !== undefined) process.env.ADMIN_API_KEY = prevKey;
+            }
+        });
     });
 });

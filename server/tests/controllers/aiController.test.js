@@ -115,10 +115,14 @@ describe('aiController unit tests', () => {
         }
     });
 
-    it('отклоняет слишком длинное message (> 4000 символов) и некорректный audio mimeType', async () => {
+    it('отклоняет слишком длинное message (> 4000 символов), слишком длинное audio и некорректный audio mimeType', async () => {
         const resLong = { status: jest.fn().mockReturnThis(), json: jest.fn() };
         await aiController.handleChat({ body: { message: 'а'.repeat(4001) } }, resLong);
         expect(resLong.status).toHaveBeenCalledWith(400);
+
+        const resBigAudio = { status: jest.fn().mockReturnThis(), json: jest.fn() };
+        await aiController.handleTranscribe({ body: { audio: 'A'.repeat(14 * 1024 * 1024 + 1), mimeType: 'audio/webm' } }, resBigAudio);
+        expect(resBigAudio.status).toHaveBeenCalledWith(400);
 
         const resMime = { status: jest.fn().mockReturnThis(), json: jest.fn() };
         await aiController.handleTranscribe({ body: { audio: 'dGVzdA==', mimeType: 'text/html' } }, resMime);
