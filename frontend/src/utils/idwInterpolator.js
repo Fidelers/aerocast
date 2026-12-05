@@ -90,7 +90,8 @@ export function interpolatePoint(lat, lon, points, options = {}) {
         minVal = DEFAULT_MIN_VAL,
         maxVal = DEFAULT_MAX_VAL,
         timeIndex = null,
-        useMercator = true
+        useMercator = true,
+        pixelMask = null
     } = options;
 
     const validPoints = sanitizePoints(points, timeIndex);
@@ -152,7 +153,12 @@ export function interpolatePoint(lat, lon, points, options = {}) {
     return Math.max(minVal, Math.min(maxVal, calculated));
 }
 
-// Пакетная интерполяция всей сетки холста (Float32Array) по методу IDW
+const MAX_CACHED_WEIGHT_PAIRS = 20_000_000;
+const _geometryWeightCache = new WeakMap();
+
+// Пакетная интерполяция всей сетки холста (Float32Array) по методу IDW.
+// Использует пространственное сканирующее окно (two-pointer sweepline по долготе)
+// и кэширует разрежённую матрицу нормализованных весов для мгновенного скролла таймлайна.
 export function interpolateGrid(points, width, height, bbox, options = {}) {
     const {
         p = DEFAULT_P,
@@ -162,30 +168,101 @@ export function interpolateGrid(points, width, height, bbox, options = {}) {
         minVal = DEFAULT_MIN_VAL,
         maxVal = DEFAULT_MAX_VAL,
         timeIndex = null,
-        useMercator = true
+        useMercator = true,
+        pixelMask = null
     } = options;
 
     const totalPixels = width * height;
     const grid = new Float32Array(totalPixels);
 
-    const validPoints = sanitizePoints(points, timeIndex);
-    if (validPoints.length === 0) {
-        return grid;
-    }
-
-    // Если точка всего одна и без затухания к фону – мгновенно заполняем весь массив её значением
-    if (validPoints.length === 1 && (!decayRadius || decayRadius <= 0)) {
-        const clampedSingle = Math.max(minVal, Math.min(maxVal, validPoints[0].val));
-        grid.fill(clampedSingle);
+    if (!Array.isArray(points) || points.length === 0 || totalPixels <= 0) {
         return grid;
     }
 
     const [minLon, minLat, maxLon, maxLat] = bbox;
+    const hasCutoff = Number.isFinite(maxRadius) && maxRadius > 0;
+    const bgWeight = (Number.isFinite(decayRadius) && decayRadius > 0) ? 1 / (decayRadius * decayRadius) : 0;
+
+    // 1. Быстрая проверка: если все точки имеют валидные координаты и значения на текущем timeIndex,
+    // можем использовать закэшированную разрежённую матрицу весов без пересчёта геометрии.
+    const rawCount = points.length;
+    const rawVals = new Float64Array(rawCount);
+    const rawLats = new Float64Array(rawCount);
+    const rawLons = new Float64Array(rawCount);
+    let validCount = 0;
+
+    for (let i = 0; i < rawCount; i++) {
+        const pt = points[i];
+        if (!pt || typeof pt !== 'object') continue;
+        const lat = Number(pt.lat);
+        const lon = Number(pt.lon);
+        if (Number.isNaN(lat) || Number.isNaN(lon)) continue;
+        const val = extractPointValue(pt, timeIndex);
+        if (val === null) continue;
+        rawLats[validCount] = lat;
+        rawLons[validCount] = lon;
+        rawVals[validCount] = val;
+        validCount++;
+    }
+
+    if (validCount === 0) {
+        return grid;
+    }
+
+    // Если точка всего одна и без затухания к фону – мгновенно заполняем весь массив её значением
+    if (validCount === 1 && (!decayRadius || decayRadius <= 0)) {
+        const clampedSingle = Math.max(minVal, Math.min(maxVal, rawVals[0]));
+        grid.fill(clampedSingle);
+        return grid;
+    }
+
+    const configKey = `${width}x${height}|${minLon},${minLat},${maxLon},${maxLat}|${p}|${hasCutoff ? maxRadius : 'Inf'}|${decayRadius}|${bgVal}|${minVal}|${maxVal}|${useMercator ? 1 : 0}|${pixelMask ? 1 : 0}`;
+    const existingCache = _geometryWeightCache.get(points);
+
+    if (
+        existingCache &&
+        existingCache.configKey === configKey &&
+        existingCache.validCount === validCount &&
+        (!pixelMask || existingCache.pixelMaskRef === pixelMask)
+    ) {
+        let geomMatches = true;
+        const { geomLats, geomLons } = existingCache;
+        for (let i = 0; i < validCount; i++) {
+            if (geomLats[i] !== rawLats[i] || geomLons[i] !== rawLons[i]) {
+                geomMatches = false;
+                break;
+            }
+        }
+        if (geomMatches) {
+            const { exactPointIdx, offsets, ptIndices, weights, bgBias } = existingCache;
+            for (let pxIdx = 0; pxIdx < totalPixels; pxIdx++) {
+                if (pixelMask && pixelMask[pxIdx] === 0) continue;
+                const exact = exactPointIdx[pxIdx];
+                let finalValue;
+                if (exact >= 0) {
+                    finalValue = rawVals[exact];
+                } else {
+                    let acc = bgBias[pxIdx];
+                    const start = offsets[pxIdx];
+                    const end = offsets[pxIdx + 1];
+                    for (let k = start; k < end; k++) {
+                        acc += weights[k] * rawVals[ptIndices[k]];
+                    }
+                    finalValue = acc;
+                }
+                if (finalValue < minVal) finalValue = minVal;
+                else if (finalValue > maxVal) finalValue = maxVal;
+                grid[pxIdx] = finalValue;
+            }
+            return grid;
+        }
+    }
 
     // Предрасчёт долгот по X (сэмплирование строго по центрам пикселей WebGL-текстуры)
     const lons = new Float64Array(width);
+    const lonSpan = maxLon - minLon;
     for (let px = 0; px < width; px++) {
-        lons[px] = minLon + ((px + 0.5) / width) * (maxLon - minLon);
+        lons[px] = minLon + ((px + 0.5) / width) * lonSpan;
     }
 
     // Предрасчёт широт по Y (сэмплирование строго по центрам пикселей WebGL-текстуры)
@@ -205,64 +282,123 @@ export function interpolateGrid(points, width, height, bbox, options = {}) {
         }
     }
 
-    const pointsCount = validPoints.length;
+    // Сортируем валидные точки по долготе для быстрого скользящего окна O(1) амортиз. в строке
+    const sortedOrder = new Int32Array(validCount);
+    for (let i = 0; i < validCount; i++) sortedOrder[i] = i;
+    sortedOrder.sort((a, b) => rawLons[a] - rawLons[b]);
+
+    const sortedLats = new Float64Array(validCount);
+    const sortedLons = new Float64Array(validCount);
+    const sortedVals = new Float64Array(validCount);
+    for (let i = 0; i < validCount; i++) {
+        const orig = sortedOrder[i];
+        sortedLats[i] = rawLats[orig];
+        sortedLons[i] = rawLons[orig];
+        sortedVals[i] = rawVals[orig];
+    }
+
+    const rowOrigIdx = new Int32Array(validCount);
+    const rowLats = new Float64Array(validCount);
+    const rowLons = new Float64Array(validCount);
+    const rowVals = new Float64Array(validCount);
+
     const maxRadiusSq = maxRadius * maxRadius;
     const isP2 = p === DEFAULT_P;
-    const hasCutoff = Number.isFinite(maxRadius) && maxRadius > 0;
-    const rowPts = hasCutoff ? [] : null;
-    const bgWeight = (Number.isFinite(decayRadius) && decayRadius > 0) ? 1 / (decayRadius * decayRadius) : 0;
+    const halfP = p / 2;
 
-    // Оптимизированный цикл по всем строкам и колонкам без Math.hypot и Math.sqrt
+    // Решаем, стоит ли строить кэш матрицы весов для мгновенных повторных кадров (скролл таймлайна / смена палитр)
+    const shouldBuildWeightCache = validCount > 1 && validCount <= 65535 && totalPixels >= 10000;
+    const exactPointIdx = shouldBuildWeightCache ? new Int32Array(totalPixels).fill(-1) : null;
+    const offsets = shouldBuildWeightCache ? new Int32Array(totalPixels + 1) : null;
+    const bgBias = shouldBuildWeightCache ? new Float32Array(totalPixels) : null;
+    let cacheChunksIdx = shouldBuildWeightCache ? [] : null;
+    let cacheChunksW = shouldBuildWeightCache ? [] : null;
+    let curChunkIdx = shouldBuildWeightCache ? new Uint16Array(65536) : null;
+    let curChunkW = shouldBuildWeightCache ? new Float32Array(65536) : null;
+    let curChunkPos = 0;
+    let totalCachedPairs = 0;
+    let cacheAborted = false;
+
+    const pxIndicesScratch = shouldBuildWeightCache ? new Int32Array(validCount) : null;
+    const pxWeightsScratch = shouldBuildWeightCache ? new Float64Array(validCount) : null;
+
     for (let py = 0; py < height; py++) {
         const curLat = lats[py];
         const cosLat = useMercator ? Math.cos((curLat * Math.PI) / 180) : 1;
         const rowOffset = py * width;
 
-        let activePoints = validPoints;
-        let activeCount = pointsCount;
-
+        let activeCount = 0;
         if (hasCutoff) {
-            rowPts.length = 0;
-            for (let i = 0; i < pointsCount; i++) {
-                const pt = validPoints[i];
-                const dLat = curLat - pt.lat;
-                if (dLat >= -maxRadius && dLat <= maxRadius) {
-                    rowPts.push(pt);
+            const minRowLat = curLat - maxRadius;
+            const maxRowLat = curLat + maxRadius;
+            for (let i = 0; i < validCount; i++) {
+                const ptLat = sortedLats[i];
+                if (ptLat >= minRowLat && ptLat <= maxRowLat) {
+                    rowOrigIdx[activeCount] = sortedOrder[i];
+                    rowLats[activeCount] = ptLat;
+                    rowLons[activeCount] = sortedLons[i];
+                    rowVals[activeCount] = sortedVals[i];
+                    activeCount++;
                 }
             }
-            activePoints = rowPts;
-            activeCount = rowPts.length;
+        } else {
+            for (let i = 0; i < validCount; i++) {
+                rowOrigIdx[i] = sortedOrder[i];
+                rowLats[i] = sortedLats[i];
+                rowLons[i] = sortedLons[i];
+                rowVals[i] = sortedVals[i];
+            }
+            activeCount = validCount;
         }
 
-        const maxLonDiff = hasCutoff ? maxRadius / cosLat : Infinity;
+        const maxLonDiff = (hasCutoff && cosLat > 0) ? maxRadius / cosLat : Infinity;
+        let leftIdx = 0;
+        let rightIdx = 0;
 
         for (let px = 0; px < width; px++) {
             const curLon = lons[px];
+            const pxGlobalIdx = rowOffset + px;
+
+            if (pixelMask && pixelMask[pxGlobalIdx] === 0) {
+                if (shouldBuildWeightCache && !cacheAborted) {
+                    offsets[pxGlobalIdx + 1] = totalCachedPairs;
+                }
+                continue;
+            }
+
+            let loopStart = 0;
+            let loopEnd = activeCount;
+            if (hasCutoff && Number.isFinite(maxLonDiff)) {
+                const lonLower = curLon - maxLonDiff;
+                const lonUpper = curLon + maxLonDiff;
+                while (leftIdx < activeCount && rowLons[leftIdx] < lonLower) leftIdx++;
+                if (rightIdx < leftIdx) rightIdx = leftIdx;
+                while (rightIdx < activeCount && rowLons[rightIdx] <= lonUpper) rightIdx++;
+                loopStart = leftIdx;
+                loopEnd = rightIdx;
+            }
 
             let sumWeightVal = 0;
             let sumWeight = 0;
-            let nearestVal = null;
-            let minDistanceSq = Infinity;
-            let exactMatchVal = null;
+            let exactMatchIdx = -1;
+            let exactMatchVal = 0;
+            let nearestInWindowIdx = -1;
+            let minWindowDistSq = Infinity;
+            let scratchCount = 0;
 
-            for (let i = 0; i < activeCount; i++) {
-                const pt = activePoints[i];
-                const dLonRaw = curLon - pt.lon;
-                if (hasCutoff && (dLonRaw < -maxLonDiff || dLonRaw > maxLonDiff)) {
-                    continue;
-                }
-
-                const dLat = curLat - pt.lat;
-                const dLon = dLonRaw * cosLat;
+            for (let i = loopStart; i < loopEnd; i++) {
+                const dLat = curLat - rowLats[i];
+                const dLon = (curLon - rowLons[i]) * cosLat;
                 const distSq = dLat * dLat + dLon * dLon;
 
-                if (distSq < minDistanceSq) {
-                    minDistanceSq = distSq;
-                    nearestVal = pt.val;
+                if (distSq < minWindowDistSq) {
+                    minWindowDistSq = distSq;
+                    nearestInWindowIdx = rowOrigIdx[i];
                 }
 
                 if (distSq < EPSILON_SQ) {
-                    exactMatchVal = pt.val;
+                    exactMatchIdx = rowOrigIdx[i];
+                    exactMatchVal = rowVals[i];
                     break;
                 }
 
@@ -270,31 +406,114 @@ export function interpolateGrid(points, width, height, bbox, options = {}) {
                     continue;
                 }
 
-                const weight = isP2 ? 1 / distSq : 1 / Math.pow(distSq, p / 2);
-                sumWeightVal += weight * pt.val;
+                const weight = isP2 ? 1 / distSq : 1 / Math.pow(distSq, halfP);
+                const ptVal = rowVals[i];
+                sumWeightVal += weight * ptVal;
                 sumWeight += weight;
+
+                if (shouldBuildWeightCache && !cacheAborted) {
+                    pxIndicesScratch[scratchCount] = rowOrigIdx[i];
+                    pxWeightsScratch[scratchCount] = weight;
+                    scratchCount++;
+                }
             }
 
             let finalValue;
-            if (exactMatchVal !== null) {
+            if (exactMatchIdx >= 0) {
                 finalValue = exactMatchVal;
+                if (shouldBuildWeightCache && !cacheAborted) {
+                    exactPointIdx[pxGlobalIdx] = exactMatchIdx;
+                    offsets[pxGlobalIdx + 1] = totalCachedPairs;
+                }
             } else {
                 if (bgWeight > 0) {
                     sumWeightVal += bgWeight * bgVal;
                     sumWeight += bgWeight;
                 }
+
                 if (sumWeight === 0) {
-                    finalValue = nearestVal !== null ? nearestVal : bgVal;
+                    if (nearestInWindowIdx >= 0) {
+                        finalValue = rawVals[nearestInWindowIdx];
+                        if (shouldBuildWeightCache && !cacheAborted) {
+                            exactPointIdx[pxGlobalIdx] = nearestInWindowIdx;
+                            offsets[pxGlobalIdx + 1] = totalCachedPairs;
+                        }
+                    } else {
+                        finalValue = bgVal;
+                        if (shouldBuildWeightCache && !cacheAborted) {
+                            bgBias[pxGlobalIdx] = bgVal;
+                            offsets[pxGlobalIdx + 1] = totalCachedPairs;
+                        }
+                    }
                 } else {
-                    finalValue = sumWeightVal / sumWeight;
+                    const invSumWeight = 1 / sumWeight;
+                    finalValue = sumWeightVal * invSumWeight;
+                    if (shouldBuildWeightCache && !cacheAborted) {
+                        if (totalCachedPairs + scratchCount > MAX_CACHED_WEIGHT_PAIRS) {
+                            cacheAborted = true;
+                            cacheChunksIdx = null;
+                            cacheChunksW = null;
+                            curChunkIdx = null;
+                            curChunkW = null;
+                        } else {
+                            bgBias[pxGlobalIdx] = (bgWeight > 0) ? (bgWeight * bgVal * invSumWeight) : 0;
+                            for (let k = 0; k < scratchCount; k++) {
+                                if (curChunkPos === 65536) {
+                                    cacheChunksIdx.push(curChunkIdx);
+                                    cacheChunksW.push(curChunkW);
+                                    curChunkIdx = new Uint16Array(65536);
+                                    curChunkW = new Float32Array(65536);
+                                    curChunkPos = 0;
+                                }
+                                curChunkIdx[curChunkPos] = pxIndicesScratch[k];
+                                curChunkW[curChunkPos] = pxWeightsScratch[k] * invSumWeight;
+                                curChunkPos++;
+                            }
+                            totalCachedPairs += scratchCount;
+                            offsets[pxGlobalIdx + 1] = totalCachedPairs;
+                        }
+                    }
                 }
             }
 
             if (finalValue < minVal) finalValue = minVal;
             else if (finalValue > maxVal) finalValue = maxVal;
 
-            grid[rowOffset + px] = finalValue;
+            grid[pxGlobalIdx] = finalValue;
         }
+    }
+
+    if (shouldBuildWeightCache && !cacheAborted) {
+        const ptIndices = new Uint16Array(totalCachedPairs);
+        const weights = new Float32Array(totalCachedPairs);
+        let writePos = 0;
+        for (let c = 0; c < cacheChunksIdx.length; c++) {
+            ptIndices.set(cacheChunksIdx[c], writePos);
+            weights.set(cacheChunksW[c], writePos);
+            writePos += 65536;
+        }
+        if (curChunkPos > 0) {
+            ptIndices.set(curChunkIdx.subarray(0, curChunkPos), writePos);
+            weights.set(curChunkW.subarray(0, curChunkPos), writePos);
+        }
+
+        const geomLats = new Float64Array(validCount);
+        const geomLons = new Float64Array(validCount);
+        geomLats.set(rawLats.subarray(0, validCount));
+        geomLons.set(rawLons.subarray(0, validCount));
+
+        _geometryWeightCache.set(points, {
+            configKey,
+            validCount,
+            pixelMaskRef: pixelMask,
+            geomLats,
+            geomLons,
+            exactPointIdx,
+            offsets,
+            ptIndices,
+            weights,
+            bgBias
+        });
     }
 
     return grid;

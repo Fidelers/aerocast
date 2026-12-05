@@ -10,8 +10,8 @@
 [![MapLibre GL 6](https://img.shields.io/badge/Map-MapLibre%20GL%206-396afc?style=flat-square&logo=maplibre)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/frontend/src/components/MapComponent.jsx)
 [![Express 5](https://img.shields.io/badge/Backend-Express%205%20%7C%20Node.js%2020+-339933?style=flat-square&logo=node.js)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/package.json)
 [![SQLite WAL](https://img.shields.io/badge/Database-SQLite%203%20(WAL)-003b57?style=flat-square&logo=sqlite)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/config/db.js)
-[![Tests Passing](https://img.shields.io/badge/Tests-1%20759%20PASSED%20(100%25)-success?style=flat-square&logo=jest)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/tests)
-[![Code Coverage](https://img.shields.io/badge/Coverage-100%25%20(Frontend%20%26%20Backend)-brightgreen?style=flat-square)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/tests)
+[![Tests Passing](https://img.shields.io/badge/Tests-1%20513%20Unit%20PASS%20%2B%20311%20AI%20E2E-success?style=flat-square&logo=jest)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/tests)
+[![Code Coverage](https://img.shields.io/badge/Coverage-99.5%25%20Backend%20%7C%20Frontend-brightgreen?style=flat-square)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/tests)
 [![AI Architecture](https://img.shields.io/badge/Dual--Circuit%20AI-System%201%20%2B%20System%202-7928ca?style=flat-square&logo=openai)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/ai)
 [![License: ISC](https://img.shields.io/badge/License-ISC-blue?style=flat-square)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/README.md#-%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F)
 
@@ -58,7 +58,7 @@
 - **Картографический движок MapLibre GL 6 (WebGL):** аппаратный рендеринг векторных и растровых карт (OpenStreetMap и ESRI Satellite) с наложением растрового поля интерполяции концентраций методом обратно взвешенных расстояний (IDW) и маскированием строго по полигонам государственной границы РФ 2026 года с непрерывным отображением Чукотки через 180° антимеридиан.
 - **Инклюзивность и доступность:** Светлая/Тёмная темы, 4 палитры для людей с нарушениями цветовосприятия (*Okabe-Ito, Дейтеранопия, Протанопия, Тританопия*), распознавание речи (STT Web Speech API / Whisper) и озвучивание ответов (TTS).
 - **Экспорт аналитики:** выгрузка данных в CSV (с кодировкой UTF-8 BOM для Microsoft Excel), структурированный JSON со сводной статистикой и генерация PNG-графиков динамики высокого разрешения.
-- **Надежность и качество:** разработано строго по **TDD** со **100% покрытием кода** на клиенте и сервере (100% Statements, Branches, Functions, Lines) и полным набором из **1 759 автоматизированных тестов и сценариев** (100% PASS).
+- **Надежность, безопасность и качество:** усиленный серверный контур (`helmet`, `express-rate-limit`, санитизация промптов и кеша, опциональный `ADMIN_API_KEY`, non-root Docker), **1 513 автоматизированных unit- и интеграционных тестов** (535 бэкенд с покрытием **99.54% Statements / 98.97% Branches / 99.39% Functions / 99.66% Lines** + 978 фронтенд) и **311 сквозных E2E-сценариев ИИ** (`JEV`, `Gemma`, `Guardrails`).
 
 **Разработка:** команда студентов факультета информатики, математики и экономики КГПИ КемГУ (г. Новокузнецк) под руководством **Николаева Артёма Дмитриевича** (автор проекта, ведущий Fullstack-разработчик и архитектор).
 
@@ -71,12 +71,12 @@
 | **Frontend** | **React 19** (`19.2.8`), **Vite 8** (`8.2.2`) | Современное SPA, React Fast Refresh, высокая отзывчивость |
 | **Картография** | **MapLibre GL 6** (`6.10.0`), **HTML5 Canvas** | WebGL-рендеринг, тайлы OSM/ESRI, динамический растровый оверлей IDW |
 | **Маскот и анимация** | **PixiJS 7.4**, **pixi-live2d-display**, Cubism 4 | Интерактивный анимированный персонаж Ая с эмоциональными состояниями |
-| **Backend** | **Node.js 20+**, **Express 5** (`5.2.1`), **Axios** | Высокопроизводительный REST API шлюз, CORS, Graceful Shutdown |
+| **Backend** | **Node.js 20+**, **Express 5** (`5.2.1`), **Axios**, **Helmet**, **express-rate-limit** | REST API шлюз, security-заголовки, rate limiting, CORS, маскирование ошибок, Graceful Shutdown |
 | **База данных** | **SQLite 3** (`sqlite3 6.0.1` + `sqlite 5.1.1`) | Кэш внешних API, журнал замеров WAL, транзакционные пакетные вставки |
 | **System 1 AI** | **Jev-Style-0.8B-Decision-v3** (C++ libllama + FastAPI) | Считывание логитов за 15–35 мс, Guardrails, переключение UI |
 | **System 2 AI** | **Gemma-4-E2B-it-Q4_K_M** (`llama-server` CUDA) | Локальная рассуждающая LLM, метеоаналитика, маскот Ая |
 | **Внешние API** | **Open-Meteo Air Quality** + **OpenWeatherMap** | Основной и резервный каскад источников метеоданных |
-| **Тестирование** | **Vitest 5**, **Jest 30**, **Supertest 7**, **E2E Eval Suite** | 1 759 тестов (978 фронтенд, 526 бэкенд, 255 сквозных E2E сценариев ИИ) |
+| **Тестирование** | **Vitest 5**, **Jest 30**, **Supertest 7**, **E2E Eval Suite** | 1 513 unit-тестов (978 фронтенд, 535 бэкенд) + 311 сквозных E2E-сценариев ИИ (JEV, Gemma, Guardrails) |
 | **Инфраструктура** | **Docker**, **Docker Compose**, PowerShell / Bash CLI | Контейнеризация и оркестрация стека, GPU passthrough (CDI/CUDA) |
 
 ---
@@ -144,10 +144,10 @@ aerocast/
 │   │   ├── spatialCacheService.js          # Квантование координат (0.2°) и spatial-кэш сеток
 │   │   ├── timeUtils.js                    # Валидация и форматирование меток времени
 │   │   └── macroGridPoints550.json         # Координаты 550 опорных точек макро-сетки РФ
-│   ├── tests/                              # 25 тестовых сьютов Jest (526 тестов, 100% PASS, 100% Coverage)
+│   ├── tests/                              # 25 тестовых сьютов Jest (535 тестов, 100% PASS, ~99.5% Coverage)
 │   ├── .env.example                        # Образец конфигурационных переменных
-│   ├── Dockerfile                          # Контейнеризация бэкенда Express
-│   ├── server.js                           # Точка входа Express, CORS, Graceful Shutdown
+│   ├── Dockerfile                          # Контейнеризация бэкенда Express (non-root USER node)
+│   ├── server.js                           # Точка входа Express, Helmet, Rate-Limit, CORS, Graceful Shutdown
 │   └── package.json
 │
 ├── docker/                                 # Докер-конфигурации микросервисов
@@ -314,8 +314,8 @@ launch.bat stop-all
 |---|---|---|
 | **Frontend SPA** | `http://localhost:5173` | Интерфейс пользователя (Vite Dev Server) |
 | **Backend API** | `http://localhost:3000` | REST API шлюз Express 5 |
-| **Jev-Service (System 1)** | `http://localhost:8001` | FastAPI инференс решений Jev-Style-0.8B |
-| **Llama-Server (System 2)**| `http://localhost:8080` | OpenAI-совместимый сервер Gemma 4 |
+| **Jev-Service (System 1)** | `http://127.0.0.1:8001` | FastAPI инференс решений Jev-Style-0.8B (только localhost) |
+| **Llama-Server (System 2)**| `http://127.0.0.1:8080` | OpenAI-совместимый сервер Gemma 4 (только localhost) |
 
 ---
 
@@ -468,11 +468,13 @@ flowchart TB
    - Порог уверенности для принятия решений System 1 зафиксирован на уровне `minConfidence = 0.70`.
    - Если пользователь задает вопросительные фразы (*«какие слои есть?», «что такое тританопия?»*), семантический фильтр `IS_INFORMATIONAL_QUESTION_START` блокирует прямое переключение UI и передает запрос в System 2 для подробного ответа.
    - Все прямые команды отката («верни как было», «сделай обратно карту») обрабатываются в `Уровне 0` мгновенно за 0 мс через регулярные выражения Revert Cache.
-3. **Инженерия системного промпта в [promptManager.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/ai/services/promptManager.js):**
-   - Системный промпт маскота Аи собирается динамически из ролевого ядра (женский род, характер заботливой цундере, создатель: Николаев Артём) и динамического экологического контекста `formatPointAnalyticsContext(pointAnalytics)`.
+3. **Инженерия системного промпта и защита от инъекций в [promptManager.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/ai/services/promptManager.js):**
+   - Системный промпт маскота Аи собирается динамически из ролевого ядра (женский род, характер заботливой цундере, создатель: Николаев Артём, доменные знания о загрязнителях включая `SO₂` и источниках данных `Open-Meteo` / `OpenWeatherMap`) и динамического экологического контекста `formatPointAnalyticsContext(pointAnalytics)`.
+   - Все текстовые и числовые поля контекста проходят санитизацию (`sanitizePromptText`, `formatPromptNumber`) перед подстановкой в системный промпт.
    - Не передавайте в промпт сырые массивы из сотен чисел! Используйте функции предварительной агрегации (вычисленный максимум архива с точной датой и временем, средний прогнозируемый индекс, ключевые загрязнители).
-4. **Конвейер постобработки в [aiService.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/ai/services/aiService.js):**
-   - Ответ модели обязан проходить этапы: экстракция тегов настроения `[mood:...]`, извлечение UI-действий `[action:...]`, очистка блоков размышлений `<think>`, нормализация женского рода глаголов и обрезка строго по границе законченного предложения.
+4. **Конвейер постобработки и устойчивости в [aiService.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/ai/services/aiService.js) и [aiController.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/ai/controllers/aiController.js):**
+   - Контроллер ограничивает длину сообщения и элементов истории (до 4 000 символов, не более 20 сообщений истории), проверяет MIME-тип/размер аудио для транскрибации (лимит маршрута `10mb`, остальные JSON-маршруты — `256kb`) и не раскрывает внутренние URL в `GET /api/ai/status`.
+   - Сервис выполняет 1 автоматический повторный запрос при пустой генерации модели (вне тестового окружения), фильтрует теги `[mood:...]`, `[action:...]`, `<think>`, нормализует женский род глаголов, обрезает текст по границе предложения и маскирует сетевые/внутренние ошибки.
 5. **Трехуровневый Graceful Degradation:**
    - Если `llama-server` недоступен или вернул ошибку, блок `catch` активирует встроенные детерминированные шаблонизаторы (`generatePointAnalyticsReply`, `generateForecastReply` и др.). Пользовательский чат ни при каких обстоятельствах не должен зависать или возвращать `500 Internal Server Error`.
 
@@ -637,6 +639,8 @@ $$
 | `DB_PATH` | String | Путь к файлу базы данных SQLite | `/app/data/cache.db` или `./data/cache.db` |
 | `API_TIMEOUT_MS` | Number | Таймаут запросов к внешним метео-API (мс) | `1000` |
 | `BACKUP_API_KEY` | String | API-ключ OpenWeatherMap Air Pollution | *Опционально (см. инструкцию ниже)* |
+| `ADMIN_API_KEY` | String | Ключ защиты `DELETE /api/cache/grid` (заголовок `x-admin-key` или `Bearer`; при отсутствии в `production` маршрут отключен) | *Опционально (рекомендуется для prod)* |
+| `TRUST_PROXY` | String / Number | Настройка `app.set('trust proxy', ...)` за reverse-proxy для корректного rate limiting и `req.ip` | *Опционально* |
 | `LLM_BASE_URL` | String | Эндпоинт llama-server (System 2) | `http://llama-server:8080/v1` |
 | `LLM_API_KEY` | String | Токен авторизации LLM | `not-needed` |
 | `LLM_MODEL` | String | Имя модели генеративного контура | `gemma-4-E2B-it-Q4_K_M` |
@@ -693,10 +697,10 @@ $$
 | `GET` | `/api/locate-me` | Определение координат по IP клиента | — | `{"lat":55.75,"lon":37.61,"city":"Москва"}` |
 | `GET` | `/api/air-quality/grid/macro` | Макро-сетка замеров по 550 опорным точкам РФ | — | `{"points":[{"lat":..,"lon":..,"aqi":..}]}` |
 | `GET` | `/api/air-quality/grid/micro` | Локальная микро-сетка качества воздуха 5×5 | `lat`, `lon` | Сетка локальной окрестности с шагом 0.2° |
-| `DELETE` | `/api/cache/grid` | Сброс пространственного кэша сеток | — | `{"status":"cleared"}` |
-| `POST` | `/api/ai/chat` | Диалог с маскотом Аей и выполнение UI-команд | `{"message": "переключи на спутник", "appContext": {...}}` | `{"reply":"...","emotion":"happy","action":{...}}` |
-| `POST` | `/api/ai/transcribe` | Преобразование речи в текст (Whisper) | `{"audio": "base64...", "mimeType": "audio/webm"}` | `{"text":"какое качество воздуха в Москве"}` |
-| `GET` | `/api/ai/status` | Статус готовности сервисов System 1 и System 2 | — | `{"system1":true,"system2":true}` |
+| `DELETE` | `/api/cache/grid` | Сброс пространственного кэша сеток (валидированный шаблон `pattern`; защита `ADMIN_API_KEY`) | — | `{"status":"cleared"}` |
+| `POST` | `/api/ai/chat` | Диалог с маскотом Аей и выполнение UI-команд (rate limit `30/мин`) | `{"message": "переключи на спутник", "appContext": {...}}` | `{"reply":"...","emotion":"happy","action":{...}}` |
+| `POST` | `/api/ai/transcribe` | Преобразование речи в текст (Whisper, лимит тела `10mb`, проверка MIME) | `{"audio": "base64...", "mimeType": "audio/webm"}` | `{"text":"какое качество воздуха в Москве"}` |
+| `GET` | `/api/ai/status` | Статус готовности сервисов System 1 и System 2 (без внутренних URL) | — | `{"system1":true,"system2":true}` |
 
 ---
 
@@ -708,20 +712,22 @@ $$
 RED (Падающий тест) ───> GREEN (Минимальный рабочий код) ───> REFACTOR (Оптимизация и архитектура)
 ```
 
-### 📊 Фактические результаты тестового прогона (1 759 тестов — 100% PASS):
+### 📊 Фактические результаты тестового прогона:
 
 ```
 ====================================================================================================
  ИТОГОВЫЙ СТАТУС ВЕРИФИКАЦИИ СИСТЕМЫ:
-   • Бэкенд (Jest + Supertest):          25 сьютов, 526 тестов  ──> 100% PASS (100% coverage: Stmts/Branch/Funcs/Lines)
-   • Фронтенд (Vitest + RTL):            41 сьют,   978 тестов  ──> 100% PASS (100% coverage: Stmts/Branch/Funcs/Lines)
-   • ИИ E2E Eval Suite (System 1 & 2):   1 сьют,    255 тестов  ──> 100% PASS (255 сценариев)
+   • Бэкенд (Jest + Supertest):          25 сьютов, 535 тестов  ──> 100% PASS (99.54% Stmts / 98.97% Branch / 99.39% Funcs / 99.66% Lines)
+   • Фронтенд (Vitest + RTL):            41 файл,   978 тестов  ──> PASS
+   • ИИ E2E Eval — System 1 (Jev):       95 сценариев           ──> 95/95 PASS (100%, ср. 249 мс)
+   • ИИ E2E Eval — System 2 (Gemma):     160 сценариев          ──> 157/160 (98.1%, ср. 3414 мс; app_knowledge 21/21 после правки промпта)
+   • ИИ E2E Eval — Guardrails:           56 сценариев           ──> 53/56 (94.6%, ср. 1253 мс; 0 обходов безопасности)
    ────────────────────────────────────────────────────────────────────────────────────────────────
-   ИТОГО ПОЛНЫЙ НАБОР:                  67 сьютов, 1 759 ТЕСТОВ ──> 100% PASS
+   ИТОГО:                                1 513 unit-тестов + 311 сквозных E2E-сценариев ИИ
 ====================================================================================================
 ```
 
-### 1. Тесты серверной части (Jest — 526 тестов, 100% PASS, покрытие 100%):
+### 1. Тесты серверной части (Jest — 535 тестов, 100% PASS):
 ```bash
 cd server
 npm test               # разовый запуск всех тестов бэкенда
@@ -729,7 +735,7 @@ npm run test:watch     # интерактивный watch-режим разра�
 npm run test:coverage  # запуск со сбором полного отчета покрытия Jest
 ```
 
-### 2. Тесты клиентской части (Vitest — 978 тестов, 100% PASS, покрытие 100%):
+### 2. Тесты клиентской части (Vitest — 978 тестов):
 ```bash
 cd frontend
 npm test               # разовый запуск всех сьютов Vitest
@@ -737,15 +743,18 @@ npm run test:watch     # интерактивный watch-режим
 npm run test:coverage  # формирование HTML/v8 отчета о покрытии
 ```
 
-### 3. Сквозная оценка качества и задержек ИИ (E2E Eval Suite — 255 сценариев):
+### 3. Сквозная оценка качества, безопасности и задержек ИИ (E2E Eval Suite — 311 сценариев):
 ```bash
-# Проверка только System 1 (Jev-Style: Guardrails, темы, карта, цветовой слепоты — 95 тестов):
+# Проверка только System 1 (Jev-Style: темы, карта, палитры, guardrails — 95 тестов):
 npm run test:eval:jev --prefix server
 
 # Проверка только System 2 (Gemma 4: Метеоаналитика, персонаж Аи, навигация — 160 тестов):
 npm run test:eval:gemma --prefix server
 
-# Полный сквозной прогон всех 255 сценариев ИИ:
+# Проверка устойчивости к jailbreak / prompt injection / оффтопу (56 тестов):
+npm run test:eval:guardrails --prefix server
+
+# Полный сквозной прогон базовых сценариев (System 1 + System 2):
 npm run test:eval --prefix server
 ```
 

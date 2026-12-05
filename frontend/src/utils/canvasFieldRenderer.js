@@ -114,45 +114,255 @@ export function hasPollutedZones(grid, threshold = 40) {
 }
 
 
+const _isLittleEndian = (() => {
+    const u32 = new Uint32Array([0x0a0b0c0d]);
+    const u8 = new Uint8Array(u32.buffer);
+    return u8[0] === 0x0d;
+})();
+
+const _compiledStopsCache = new WeakMap();
+const _clipMaskCache = new WeakMap();
+
+function getCompiledStops(options) {
+    let stops = COLOR_STOPS;
+    if (options && options.colorBlind) {
+        const type = options.colorBlindType || 'okabe';
+        stops = COLORBLIND_COLOR_STOPS_MAP[type] || COLORBLIND_COLOR_STOPS;
+    }
+    let compiled = _compiledStopsCache.get(stops);
+    if (!compiled) {
+        const len = stops.length;
+        const aquis = new Float64Array(len);
+        const rs = new Float64Array(len);
+        const gs = new Float64Array(len);
+        const bs = new Float64Array(len);
+        const invSpans = new Float64Array(len);
+        for (let i = 0; i < len; i++) {
+            aquis[i] = stops[i].aqi;
+            rs[i] = stops[i].r;
+            gs[i] = stops[i].g;
+            bs[i] = stops[i].b;
+            if (i > 0) {
+                invSpans[i] = 1 / (stops[i].aqi - stops[i - 1].aqi);
+            }
+        }
+        compiled = { len, aquis, rs, gs, bs, invSpans, firstAqi: aquis[0], lastAqi: aquis[len - 1] };
+        _compiledStopsCache.set(stops, compiled);
+    }
+    return compiled;
+}
+
+function getOrBuildClipMaskEntry(polygons, bbox, width, height, useMercator) {
+    if (!polygons || !Array.isArray(polygons) || polygons.length === 0 || !bbox || bbox.length !== 4) {
+        return null;
+    }
+    const [minLon, minLat, maxLon, maxLat] = bbox;
+    const lonSpan = maxLon - minLon;
+    const latSpan = maxLat - minLat;
+    if (lonSpan <= 0 || latSpan <= 0) return null;
+
+    const minMercY = useMercator ? latToMercator(minLat) : null;
+    const maxMercY = useMercator ? latToMercator(maxLat) : null;
+    const mercDiff = useMercator ? maxMercY - minMercY : null;
+    const hasValidMerc = useMercator && mercDiff !== null && mercDiff > 0;
+
+    const maskKey = `${minLon},${minLat},${maxLon},${maxLat}|${width}x${height}|${useMercator ? 1 : 0}`;
+    let polyCache = _clipMaskCache.get(polygons);
+    let entry = polyCache ? polyCache.get(maskKey) : null;
+
+    if (!entry) {
+        const projectedRings = [];
+        for (let p = 0; p < polygons.length; p++) {
+            const ring = polygons[p];
+            if (!ring || ring.length < 3) continue;
+            const coords = new Float64Array(ring.length * 2);
+            for (let i = 0; i < ring.length; i++) {
+                coords[i * 2] = ((ring[i][0] - minLon) / lonSpan) * width;
+                coords[i * 2 + 1] = hasValidMerc
+                    ? ((maxMercY - latToMercator(ring[i][1])) / mercDiff) * height
+                    : ((maxLat - ring[i][1]) / latSpan) * height;
+            }
+            projectedRings.push(coords);
+        }
+
+        let maskCanvas = null;
+        let pixelMask = null;
+        if (typeof document !== 'undefined' && typeof document.createElement === 'function' && projectedRings.length > 0) {
+            const offCanvas = document.createElement('canvas');
+            offCanvas.width = width;
+            offCanvas.height = height;
+            const offCtx = offCanvas.getContext ? offCanvas.getContext('2d') : null;
+            if (offCtx && typeof offCtx.beginPath === 'function' && typeof offCtx.fill === 'function') {
+                offCtx.beginPath();
+                for (let r = 0; r < projectedRings.length; r++) {
+                    const c = projectedRings[r];
+                    offCtx.moveTo(c[0], c[1]);
+                    for (let i = 2; i < c.length; i += 2) {
+                        offCtx.lineTo(c[i], c[i + 1]);
+                    }
+                    offCtx.closePath();
+                }
+                offCtx.fillStyle = '#000000';
+                offCtx.fill();
+                maskCanvas = offCanvas;
+
+                if (typeof offCtx.getImageData === 'function') {
+                    try {
+                        const maskImg = offCtx.getImageData(0, 0, width, height);
+                        const raw = maskImg && maskImg.data;
+                        if (raw && raw.length === width * height * 4) {
+                            const totalPx = width * height;
+                            const alphaArr = new Uint8Array(totalPx);
+                            let nonZero = 0;
+                            for (let px = 0; px < totalPx; px++) {
+                                if (raw[px * 4 + 3] > 0) {
+                                    alphaArr[px] = 1;
+                                    nonZero++;
+                                }
+                            }
+                            if (nonZero > 0) {
+                                pixelMask = alphaArr;
+                            }
+                        }
+                    } catch {
+                    }
+                }
+            }
+        }
+
+        entry = { projectedRings, maskCanvas, pixelMask };
+        if (!polyCache) {
+            polyCache = new Map();
+            _clipMaskCache.set(polygons, polyCache);
+        }
+        polyCache.set(maskKey, entry);
+    }
+
+    return entry;
+}
+
 export function renderFieldToBuffer(grid, imgData, width, height, options = {}) {
     const alpha = options.alpha !== undefined ? options.alpha : DEFAULT_ALPHA;
     const onlyPollution = options.onlyPollution === true;
     const pollutionThreshold = options.pollutionThreshold !== undefined ? options.pollutionThreshold : 40;
     const colorBlind = options.colorBlind === true;
     const colorBlindType = options.colorBlindType || 'okabe';
-    const colorOpts = { colorBlind, colorBlindType };
+    const pixelMask = options.pixelMask || null;
+    const compiled = getCompiledStops({ colorBlind, colorBlindType });
+    const { len, aquis, rs, gs, bs, invSpans, firstAqi, lastAqi } = compiled;
+    const firstR = rs[0], firstG = gs[0], firstB = bs[0];
+    const lastR = rs[len - 1], lastG = gs[len - 1], lastB = bs[len - 1];
+
     const data = imgData.data;
     const totalPixels = width * height;
+    const buf32 = (_isLittleEndian && data instanceof Uint8ClampedArray && data.buffer && (data.byteOffset & 3) === 0 && data.length === totalPixels * 4)
+        ? new Uint32Array(data.buffer, data.byteOffset, totalPixels)
+        : null;
 
-    for (let i = 0; i < totalPixels; i++) {
-        const val = grid[i];
-        const idx = i * 4;
+    const firstPack = ((alpha << 24) | (firstB << 16) | (firstG << 8) | firstR) >>> 0;
+    const lastPack = ((alpha << 24) | (lastB << 16) | (lastG << 8) | lastR) >>> 0;
 
-        if (onlyPollution) {
-            // В режиме пульсирующего слоя загрязнения:
-            // чистый воздух (<= 40) полностью прозрачен,
-            // а загрязненные области (41-100+) плавно проявляются
-            if (val <= pollutionThreshold) {
-                data[idx] = 0;
-                data[idx + 1] = 0;
-                data[idx + 2] = 0;
-                data[idx + 3] = 0;
+    if (buf32) {
+        for (let i = 0; i < totalPixels; i++) {
+            if (pixelMask && pixelMask[i] === 0) {
+                buf32[i] = 0;
                 continue;
             }
-            const baseColor = interpolateAqiColor(val, alpha, colorOpts);
-            const fade = Math.min(1, (val - pollutionThreshold) / 6);
-            data[idx] = baseColor.r;
-            data[idx + 1] = baseColor.g;
-            data[idx + 2] = baseColor.b;
-            data[idx + 3] = Math.round(alpha * fade);
+            const val = grid[i];
+            if (onlyPollution && val <= pollutionThreshold) {
+                buf32[i] = 0;
+                continue;
+            }
+            if (val === null || val === undefined || typeof val !== 'number' || Number.isNaN(val)) {
+                buf32[i] = 0;
+                continue;
+            }
+            if (!onlyPollution) {
+                if (val <= firstAqi) {
+                    buf32[i] = firstPack;
+                    continue;
+                }
+                if (val >= lastAqi) {
+                    buf32[i] = lastPack;
+                    continue;
+                }
+            }
+
+            let r, g, b;
+            if (val <= firstAqi) {
+                r = firstR; g = firstG; b = firstB;
+            } else if (val >= lastAqi) {
+                r = lastR; g = lastG; b = lastB;
+            } else {
+                for (let s = 1; s < len; s++) {
+                    if (s === len - 1 || val <= aquis[s]) {
+                        const prevIdx = s - 1;
+                        const t = (val - aquis[prevIdx]) * invSpans[s];
+                        r = Math.round(rs[prevIdx] + t * (rs[s] - rs[prevIdx]));
+                        g = Math.round(gs[prevIdx] + t * (gs[s] - gs[prevIdx]));
+                        b = Math.round(bs[prevIdx] + t * (bs[s] - bs[prevIdx]));
+                        break;
+                    }
+                }
+            }
+
+            const a = onlyPollution ? Math.round(alpha * Math.min(1, (val - pollutionThreshold) / 6)) : alpha;
+            buf32[i] = ((a << 24) | (b << 16) | (g << 8) | r) >>> 0;
+        }
+        return;
+    }
+
+    for (let i = 0; i < totalPixels; i++) {
+        const idx = i * 4;
+        if (pixelMask && pixelMask[i] === 0) {
+            data[idx] = 0; data[idx + 1] = 0; data[idx + 2] = 0; data[idx + 3] = 0;
+            continue;
+        }
+        const val = grid[i];
+
+        if (onlyPollution && val <= pollutionThreshold) {
+            data[idx] = 0;
+            data[idx + 1] = 0;
+            data[idx + 2] = 0;
+            data[idx + 3] = 0;
             continue;
         }
 
-        const baseColor = interpolateAqiColor(val, alpha, colorOpts);
-        data[idx] = baseColor.r;
-        data[idx + 1] = baseColor.g;
-        data[idx + 2] = baseColor.b;
-        data[idx + 3] = alpha;
+        if (val === null || val === undefined || typeof val !== 'number' || Number.isNaN(val)) {
+            data[idx] = 0;
+            data[idx + 1] = 0;
+            data[idx + 2] = 0;
+            data[idx + 3] = 0;
+            continue;
+        }
+
+        let r, g, b;
+        if (val <= firstAqi) {
+            r = firstR; g = firstG; b = firstB;
+        } else if (val >= lastAqi) {
+            r = lastR; g = lastG; b = lastB;
+        } else {
+            for (let s = 1; s < len; s++) {
+                if (s === len - 1 || val <= aquis[s]) {
+                    const prevIdx = s - 1;
+                    const t = (val - aquis[prevIdx]) * invSpans[s];
+                    r = Math.round(rs[prevIdx] + t * (rs[s] - rs[prevIdx]));
+                    g = Math.round(gs[prevIdx] + t * (gs[s] - gs[prevIdx]));
+                    b = Math.round(bs[prevIdx] + t * (bs[s] - bs[prevIdx]));
+                    break;
+                }
+            }
+        }
+
+        data[idx] = r;
+        data[idx + 1] = g;
+        data[idx + 2] = b;
+        if (onlyPollution) {
+            const fade = Math.min(1, (val - pollutionThreshold) / 6);
+            data[idx + 3] = Math.round(alpha * fade);
+        } else {
+            data[idx + 3] = alpha;
+        }
     }
 }
 
@@ -199,32 +409,27 @@ export function clipCanvasToPolygons(ctx, polygons, bbox, width, height, options
     const mercDiff = useMercator ? maxMercY - minMercY : null;
     const hasValidMerc = useMercator && mercDiff !== null && mercDiff > 0;
 
+    const entry = getOrBuildClipMaskEntry(polygons, bbox, width, height, options?.useMercator !== false);
+    if (!entry) return;
+
     ctx.save();
     ctx.globalCompositeOperation = 'destination-in';
-    ctx.beginPath();
-
-    for (let p = 0; p < polygons.length; p++) {
-        const ring = polygons[p];
-        if (!ring || ring.length < 3) continue;
-
-        const startX = ((ring[0][0] - minLon) / lonSpan) * width;
-        const startY = hasValidMerc
-            ? ((maxMercY - latToMercator(ring[0][1])) / mercDiff) * height
-            : ((maxLat - ring[0][1]) / latSpan) * height;
-        ctx.moveTo(startX, startY);
-
-        for (let i = 1; i < ring.length; i++) {
-            const x = ((ring[i][0] - minLon) / lonSpan) * width;
-            const y = hasValidMerc
-                ? ((maxMercY - latToMercator(ring[i][1])) / mercDiff) * height
-                : ((maxLat - ring[i][1]) / latSpan) * height;
-            ctx.lineTo(x, y);
+    if (entry.maskCanvas && typeof ctx.drawImage === 'function') {
+        ctx.drawImage(entry.maskCanvas, 0, 0);
+    } else {
+        ctx.beginPath();
+        const rings = entry.projectedRings;
+        for (let r = 0; r < rings.length; r++) {
+            const c = rings[r];
+            ctx.moveTo(c[0], c[1]);
+            for (let i = 2; i < c.length; i += 2) {
+                ctx.lineTo(c[i], c[i + 1]);
+            }
+            ctx.closePath();
         }
-        ctx.closePath();
+        ctx.fillStyle = '#000000';
+        ctx.fill();
     }
-
-    ctx.fillStyle = '#000000';
-    ctx.fill();
     ctx.restore();
 }
 
@@ -244,6 +449,11 @@ export function renderFieldToCanvas(canvas, gridOrPoints, bboxOrOptions = {}, op
     const useMercator = opts.useMercator !== false;
     opts = { ...opts, useMercator };
 
+    const maskEntry = opts.maskPolygons
+        ? getOrBuildClipMaskEntry(opts.maskPolygons, bbox || [0, 0, 1, 1], width, height, useMercator)
+        : null;
+    const pixelMask = maskEntry ? maskEntry.pixelMask : null;
+
     let grid;
     if (gridOrPoints instanceof Float32Array || (Array.isArray(gridOrPoints) && typeof gridOrPoints[0] === 'number')) {
         grid = gridOrPoints;
@@ -251,7 +461,7 @@ export function renderFieldToCanvas(canvas, gridOrPoints, bboxOrOptions = {}, op
         if (!bbox && opts.bbox) {
             bbox = opts.bbox;
         }
-        grid = interpolateGrid(gridOrPoints, width, height, bbox || [0, 0, 1, 1], opts);
+        grid = interpolateGrid(gridOrPoints, width, height, bbox || [0, 0, 1, 1], pixelMask ? { ...opts, pixelMask } : opts);
     } else {
         grid = new Float32Array(width * height);
     }
@@ -259,10 +469,10 @@ export function renderFieldToCanvas(canvas, gridOrPoints, bboxOrOptions = {}, op
     const ctx = canvas.getContext ? canvas.getContext('2d') : null;
     if (ctx) {
         const imgData = ctx.createImageData(width, height);
-        renderFieldToBuffer(grid, imgData, width, height, opts);
+        renderFieldToBuffer(grid, imgData, width, height, pixelMask ? { ...opts, pixelMask } : opts);
         ctx.putImageData(imgData, 0, 0);
 
-        if (opts.maskPolygons) {
+        if (opts.maskPolygons && !pixelMask) {
             clipCanvasToPolygons(ctx, opts.maskPolygons, bbox || [0, 0, 1, 1], width, height, opts);
         }
     }

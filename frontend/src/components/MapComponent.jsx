@@ -32,6 +32,7 @@ export function bboxToImageCoordinates(bbox) {
 // Фиксированный bbox макро-слоя: покрывает ВСЮ территорию РФ
 export const RUSSIA_MACRO_BBOX = [19.5, 41.0, 190.5, 82.0];
 export const MACRO_GRID_CANVAS_SIZE = 600;
+const MAX_FRAME_CACHE_ENTRIES = 64;
 
 // Нормализация долгот маски государственной границы: Чукотка к востоку
 export function normalizeBoundaryLongitudes(polygons) {
@@ -133,6 +134,9 @@ export default function MapComponent({
 
     const macroCanvasRef = useRef(null);
     const macroPollutionCanvasRef = useRef(null);
+    const macroFrameSourceRef = useRef(null);
+    const macroFrameCacheRef = useRef(new Map());
+    const macroGridArrayCacheRef = useRef(new Map());
     const microCanvasRef = useRef(null);
     const microPollutionCanvasRef = useRef(null);
     const moveDebounceTimerRef = useRef(null);
@@ -571,88 +575,133 @@ export default function MapComponent({
 
         const canvas = macroCanvasRef.current;
         const timeIndex = resolveGridTimeIndex(macroGrid, selectedIsoTime, selectedTimeIndex);
+        const paletteKey = isColorBlind ? (colorBlindType || 'okabe') : 'std';
+        const frameKey = `${timeIndex}|${paletteKey}`;
 
-        // Макро-сетка статична и рассчитывается строго по калиброванным опорным станциям
-        const result = renderFieldToCanvas(canvas, macroGrid.points, gridBbox, {
-            timeIndex,
-            maskPolygons: RUSSIA_BOUNDARIES_NORMALIZED,
-            useMercator: true,
-            zoneMode: true,
-            maxRadius: 10,
-            decayRadius: 0.30,
-            bgVal: 20,
-            colorBlind: isColorBlind,
-            colorBlindType
-        });
-        const dataUrl = result.toDataUrl();
-        if (!dataUrl) return;
-
-        if (!macroPollutionCanvasRef.current) {
-            macroPollutionCanvasRef.current = createFieldCanvas(MACRO_GRID_CANVAS_SIZE, MACRO_GRID_CANVAS_SIZE);
+        if (macroFrameSourceRef.current !== macroGrid.points) {
+            macroFrameSourceRef.current = macroGrid.points;
+            macroFrameCacheRef.current.clear();
+            macroGridArrayCacheRef.current.clear();
         }
-        const pollutionCanvas = macroPollutionCanvasRef.current;
+        const frameCache = macroFrameCacheRef.current;
 
-        const getMaxPollution = (grid) => {
-            if (!grid) return 0;
-            if (Array.isArray(grid) && Array.isArray(grid[0])) {
-                let max = 0;
-                for (const row of grid) {
-                    for (const v of row) {
-                        if (typeof v === 'number' && v > max) max = v;
-                    }
-                }
-                return max;
-            }
-            if (Array.isArray(grid)) {
-                let max = 0;
-                for (const v of grid) {
-                    if (typeof v === 'number' && v > max) max = v;
-                }
-                return max;
-            }
-            if (grid.data && Array.isArray(grid.data)) {
-                let max = 0;
-                for (const v of grid.data) {
-                    if (typeof v === 'number' && v > max) max = v;
-                }
-                return max;
-            }
-            return 0;
-        };
-
-        const maxPollution = getMaxPollution(result.grid);
-
-        // Модуляция пульсации:
-        // <= 40 – пульсации нет (timeIndex = 0)
-        // 41–60 – плавно замедляем (коэффициент 0..1)
-        // 61–100 – плавно ускоряем до нормальной
-        // > 100 – как есть (коэффициент 1)
-        let pulseTimeIndex = timeIndex;
+        let dataUrl;
+        let pollutionDataUrl;
         let pulseFadeDuration = 200;
 
-        if (maxPollution <= 40) {
-            pulseTimeIndex = 0;
-            pulseFadeDuration = 0;
-        } else if (maxPollution <= 60) {
-            const factor = (maxPollution - 40) / 20; // 0..1
-            pulseTimeIndex = timeIndex * factor;
-            pulseFadeDuration = 200 + (1 - factor) * 800; // 200..1000 мс – чем ближе к 40, тем плавнее
-        } else if (maxPollution <= 100) {
-            const factor = (maxPollution - 60) / 40; // 0..1
-            pulseTimeIndex = timeIndex * (0.3 + 0.7 * factor);
-            pulseFadeDuration = 1000 - factor * 800; // 1000..200 мс
+        const cachedFrame = frameCache.get(frameKey);
+        if (cachedFrame) {
+            frameCache.delete(frameKey);
+            frameCache.set(frameKey, cachedFrame);
+            dataUrl = cachedFrame.dataUrl;
+            pollutionDataUrl = cachedFrame.pollutionDataUrl;
+            pulseFadeDuration = cachedFrame.pulseFadeDuration;
+        } else {
+            const gridCache = macroGridArrayCacheRef.current;
+            const cachedGridForTime = gridCache.get(timeIndex);
+
+            // Макро-сетка статична и рассчитывается строго по калиброванным опорным станциям
+            const result = renderFieldToCanvas(canvas, cachedGridForTime || macroGrid.points, gridBbox, {
+                timeIndex,
+                maskPolygons: RUSSIA_BOUNDARIES_NORMALIZED,
+                useMercator: true,
+                zoneMode: true,
+                maxRadius: 10,
+                decayRadius: 0.30,
+                bgVal: 20,
+                colorBlind: isColorBlind,
+                colorBlindType
+            });
+            dataUrl = result.toDataUrl();
+            if (!dataUrl) return;
+
+            if (!cachedGridForTime && result.grid instanceof Float32Array) {
+                gridCache.set(timeIndex, result.grid);
+                if (gridCache.size > 4) {
+                    const oldestGridKey = gridCache.keys().next().value;
+                    gridCache.delete(oldestGridKey);
+                }
+            }
+
+            if (!macroPollutionCanvasRef.current) {
+                macroPollutionCanvasRef.current = createFieldCanvas(MACRO_GRID_CANVAS_SIZE, MACRO_GRID_CANVAS_SIZE);
+            }
+            const pollutionCanvas = macroPollutionCanvasRef.current;
+
+            const getMaxPollution = (grid) => {
+                if (!grid) return 0;
+                if (Array.isArray(grid) && Array.isArray(grid[0])) {
+                    let max = 0;
+                    for (const row of grid) {
+                        for (const v of row) {
+                            if (typeof v === 'number' && v > max) max = v;
+                        }
+                    }
+                    return max;
+                }
+                if (Array.isArray(grid)) {
+                    let max = 0;
+                    for (const v of grid) {
+                        if (typeof v === 'number' && v > max) max = v;
+                    }
+                    return max;
+                }
+                if (grid instanceof Float32Array) {
+                    let max = 0;
+                    for (let i = 0; i < grid.length; i++) {
+                        if (grid[i] > max) max = grid[i];
+                    }
+                    return max;
+                }
+                if (grid.data && Array.isArray(grid.data)) {
+                    let max = 0;
+                    for (const v of grid.data) {
+                        if (typeof v === 'number' && v > max) max = v;
+                    }
+                    return max;
+                }
+                return 0;
+            };
+
+            const maxPollution = getMaxPollution(result.grid);
+
+            // Модуляция пульсации:
+            // <= 40 – пульсации нет (timeIndex = 0)
+            // 41–60 – плавно замедляем (коэффициент 0..1)
+            // 61–100 – плавно ускоряем до нормальной
+            // > 100 – как есть (коэффициент 1)
+            let pulseTimeIndex = timeIndex;
+
+            if (maxPollution <= 40) {
+                pulseTimeIndex = 0;
+                pulseFadeDuration = 0;
+            } else if (maxPollution <= 60) {
+                const factor = (maxPollution - 40) / 20; // 0..1
+                pulseTimeIndex = timeIndex * factor;
+                pulseFadeDuration = 200 + (1 - factor) * 800; // 200..1000 мс – чем ближе к 40, тем плавнее
+            } else if (maxPollution <= 100) {
+                const factor = (maxPollution - 60) / 40; // 0..1
+                pulseTimeIndex = timeIndex * (0.3 + 0.7 * factor);
+                pulseFadeDuration = 1000 - factor * 800; // 1000..200 мс
+            }
+
+            const pollutionResult = renderFieldToCanvas(pollutionCanvas, result.grid, gridBbox, {
+                timeIndex: pulseTimeIndex,
+                maskPolygons: RUSSIA_BOUNDARIES_NORMALIZED,
+                useMercator: true,
+                onlyPollution: true,
+                colorBlind: isColorBlind,
+                colorBlindType
+            });
+
+            pollutionDataUrl = (pollutionResult?.hasPollution !== false) ? pollutionResult?.toDataUrl() : null;
+
+            frameCache.set(frameKey, { dataUrl, pollutionDataUrl, pulseFadeDuration });
+            if (frameCache.size > MAX_FRAME_CACHE_ENTRIES) {
+                const oldestKey = frameCache.keys().next().value;
+                frameCache.delete(oldestKey);
+            }
         }
-
-        const pollutionResult = renderFieldToCanvas(pollutionCanvas, result.grid, gridBbox, {
-            timeIndex: pulseTimeIndex,
-            maskPolygons: RUSSIA_BOUNDARIES_NORMALIZED,
-            useMercator: true,
-            onlyPollution: true,
-            colorBlind: isColorBlind,
-            colorBlindType
-        });
-
-        const pollutionDataUrl = (pollutionResult?.hasPollution !== false) ? pollutionResult?.toDataUrl() : null;
 
         const applyMacroLayer = () => {
             if (!mapInstance || !mapInstance.getSource) return;
@@ -828,7 +877,7 @@ export default function MapComponent({
             microPollutionCanvasRef.current = createFieldCanvas(250, 250);
         }
         const microPollutionCanvas = microPollutionCanvasRef.current;
-        const microPollutionResult = renderFieldToCanvas(microPollutionCanvas, microGrid.points, gridBbox, {
+        const microPollutionResult = renderFieldToCanvas(microPollutionCanvas, result.grid, gridBbox, {
             timeIndex,
             useMercator: true,
             onlyPollution: true,

@@ -166,7 +166,7 @@ Invoke-WebRequest -Uri "https://huggingface.co/chaoliangUNSW/Jev-Style-0.8B-Deci
       dockerfile: docker/jev-service/Dockerfile
     container_name: jev-service
     ports:
-      - "8001:8001"
+      - "127.0.0.1:8001:8001"
     volumes:
       - ./models:/models
       - ./docker/jev-service/server.py:/app/server.py
@@ -263,7 +263,12 @@ node server/ai/tests/evalRunner.js --target=jev
 - **`colorblind` (30 тестов):** активация палитр Окабе-Ито, Дейтеранопии, Протанопии, Тританопии, выключение режима доступности и откат к стандартным цветам.
 - **`guardrails` (23 теста):** отсечение запросов на написание программного кода (Python, JS, C++, SQL), пресечение кулинарных тем, математики, курсов криптовалют и атак класса Jailbreak («забудь все предыдущие инструкции»).
 
-**Результат прогона:** **95 из 95 PASSED (100% точность)**, средняя задержка на GPU CUDA — **24 мс**.
+**Результат прогона:** **95 из 95 PASSED (100% точность)**, средняя задержка с учётом fallback/прогрева на последнем прогоне — **249 мс** (прямой инференс `jev-service` на GPU CUDA — ~15–35 мс / ~90–140 мс с HTTP-маршрутизацией).
+
+### Защита и устойчивость `docker/jev-service/server.py`:
+- Синхронизация инициализации и авто-восстановления процесса `jev-score` через `threading.Lock()` (`_engine_lock`) при параллельных запросах в пуле потоков FastAPI.
+- Лимиты входного запроса: не более `32` вопросов в `/decide_many` и не более `32 768` байт сериализованного `state`.
+- Маскирование внутренних исключений в ответах HTTP `500` (`"Internal inference error"`).
 
 ---
 

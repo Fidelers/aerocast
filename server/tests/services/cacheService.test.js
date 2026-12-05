@@ -129,6 +129,21 @@ describe('Service: cacheService', () => {
             expect(await cacheService.clear()).toBe(0);
             expect(await cacheService.clear('some_key')).toBe(0);
         });
+
+        it('должен возвращать данные из L1-кэша без повторного запроса к SQLite при неизменном db-экземпляре', async () => {
+            mockDb.run.mockResolvedValue({ changes: 1 });
+            await cacheService.setCache('l1_fast_key', { aqi: 18 }, 60);
+
+            const first = await cacheService.getCache('l1_fast_key');
+            expect(first).toEqual({ aqi: 18 });
+            expect(mockDb.get).not.toHaveBeenCalled();
+
+            jest.advanceTimersByTime(61000);
+            mockDb.get.mockResolvedValueOnce(undefined);
+            const expired = await cacheService.getCache('l1_fast_key');
+            expect(expired).toBeNull();
+            expect(mockDb.get).toHaveBeenCalledTimes(1);
+        });
     });
 
     describe('In-memory fallback (деградация во in-memory Map при отказе БД)', () => {

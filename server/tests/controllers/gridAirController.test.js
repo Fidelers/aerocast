@@ -767,5 +767,51 @@ describe('Controller: gridAirController', () => {
             expect(res.status).toHaveBeenCalledWith(500);
         });
 
+        it('отдаёт pre-serialized JSON, gzip при Accept-Encoding: gzip и 304 Not Modified по ETag (sendFastJson)', async () => {
+            const cachedMacro = {
+                type: 'macro',
+                used_source: 'open-meteo',
+                points: [{ lat: 55.75, lon: 37.61, european_aqi: [25] }]
+            };
+            spatialCacheService.getTodayMacroGrid.mockResolvedValue(cachedMacro);
+
+            const makeFastRes = () => {
+                const headers = {};
+                return {
+                    headers,
+                    status: jest.fn().mockReturnThis(),
+                    setHeader: jest.fn((k, v) => { headers[k] = v; }),
+                    send: jest.fn().mockReturnThis()
+                };
+            };
+
+            const resGzip = makeFastRes();
+            await gridAirController.getGridAirQuality(
+                { query: { type: 'macro' }, headers: { 'accept-encoding': 'gzip, deflate' } },
+                resGzip
+            );
+            expect(resGzip.status).toHaveBeenCalledWith(200);
+            expect(resGzip.headers['Content-Encoding']).toBe('gzip');
+            expect(Buffer.isBuffer(resGzip.send.mock.calls[0][0])).toBe(true);
+
+            const etag = resGzip.headers.ETag;
+            const res304 = makeFastRes();
+            await gridAirController.getGridAirQuality(
+                { query: { type: 'macro' }, headers: { 'if-none-match': etag } },
+                res304
+            );
+            expect(res304.status).toHaveBeenCalledWith(304);
+            expect(res304.send).toHaveBeenCalledWith();
+
+            const resPlain = makeFastRes();
+            await gridAirController.getGridAirQuality(
+                { query: { type: 'macro' }, headers: {} },
+                resPlain
+            );
+            expect(resPlain.status).toHaveBeenCalledWith(200);
+            expect(resPlain.headers['Content-Encoding']).toBeUndefined();
+            expect(JSON.parse(resPlain.send.mock.calls[0][0].toString('utf8'))).toEqual(cachedMacro);
+        });
+
     });
 });

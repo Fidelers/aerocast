@@ -2,6 +2,30 @@ const dbConfig = require('../config/db');
 const timeUtils = require('./timeUtils');
 
 const _memCache = new Map();
+const _dbL1Cache = new WeakMap();
+const MAX_L1_ENTRIES = 64;
+
+function getDbL1Map(db) {
+    let map = _dbL1Cache.get(db);
+    if (!map) {
+        map = new Map();
+        _dbL1Cache.set(db, map);
+    }
+    return map;
+}
+
+function setDbL1Entry(db, key, entry) {
+    if (!db) return;
+    const map = getDbL1Map(db);
+    if (map.has(key)) {
+        map.delete(key);
+    }
+    map.set(key, entry);
+    if (map.size > MAX_L1_ENTRIES) {
+        const oldestKey = map.keys().next().value;
+        map.delete(oldestKey);
+    }
+}
 
 function quantizeCoordinates(lat, lon, step = 0.2) {
     if (lat === undefined || lat === null || lon === undefined || lon === null) {
@@ -61,6 +85,17 @@ async function getSpatialCache(cacheKey, ignoreTTL = false) {
         const db = await getDbOrNull();
 
         if (db) {
+            const l1Map = getDbL1Map(db);
+            const l1Entry = l1Map.get(cacheKey);
+            if (l1Entry) {
+                if (ignoreTTL || Date.now() < l1Entry.expiresAt) {
+                    l1Map.delete(cacheKey);
+                    l1Map.set(cacheKey, l1Entry);
+                    return l1Entry.data;
+                }
+                l1Map.delete(cacheKey);
+            }
+
             const row = await db.get(
                 'SELECT data, expires_at FROM api_cache WHERE key = ?',
                 [cacheKey]
@@ -69,7 +104,13 @@ async function getSpatialCache(cacheKey, ignoreTTL = false) {
             if (row) {
                 if (!ignoreTTL && Date.now() >= row.expires_at) return null;
                 try {
-                    return JSON.parse(row.data);
+                    const parsed = JSON.parse(row.data);
+                    setDbL1Entry(db, cacheKey, {
+                        data: parsed,
+                        expiresAt: row.expires_at,
+                        updatedAt: Date.now()
+                    });
+                    return parsed;
                 } catch (_) {
                     // Битый JSON: обычное чтение — это промах, офлайн-резерв пытается прочитать из памяти
                     if (!ignoreTTL) return null;
@@ -101,6 +142,8 @@ async function setSpatialCache(cacheKey, gridData, ttlSeconds = 3600) {
         const db = await getDbOrNull();
 
         if (!db) return;
+
+        setDbL1Entry(db, cacheKey, { data: gridData, expiresAt, updatedAt: now });
 
         await db.run(
             'INSERT OR REPLACE INTO api_cache (key, data, expires_at, updated_at) VALUES (?, ?, ?, ?)',
@@ -137,6 +180,13 @@ async function clearSpatialCache(pattern = 'grid_%') {
         const db = await getDbOrNull();
         if (!db) return memDeleted;
 
+        const l1Map = getDbL1Map(db);
+        for (const key of l1Map.keys()) {
+            if (regex.test(key)) {
+                l1Map.delete(key);
+            }
+        }
+
         const result = await db.run('DELETE FROM api_cache WHERE key LIKE ?', [pattern]);
         return result?.changes ?? 0;
     } catch {
@@ -149,6 +199,18 @@ async function getSpatialCacheEntry(cacheKey) {
         const db = await getDbOrNull();
 
         if (db) {
+            const l1Map = getDbL1Map(db);
+            const l1Entry = l1Map.get(cacheKey);
+            if (l1Entry) {
+                l1Map.delete(cacheKey);
+                l1Map.set(cacheKey, l1Entry);
+                return {
+                    data: l1Entry.data,
+                    expiresAt: l1Entry.expiresAt,
+                    updatedAt: l1Entry.updatedAt
+                };
+            }
+
             const row = await db.get(
                 'SELECT data, expires_at, updated_at FROM api_cache WHERE key = ?',
                 [cacheKey]
@@ -157,8 +219,14 @@ async function getSpatialCacheEntry(cacheKey) {
             if (!row) return null;
 
             try {
+                const parsed = JSON.parse(row.data);
+                setDbL1Entry(db, cacheKey, {
+                    data: parsed,
+                    expiresAt: row.expires_at,
+                    updatedAt: row.updated_at
+                });
                 return {
-                    data: JSON.parse(row.data),
+                    data: parsed,
                     expiresAt: row.expires_at,
                     updatedAt: row.updated_at
                 };

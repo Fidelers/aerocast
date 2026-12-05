@@ -123,9 +123,23 @@ async function mergeWithFresh(freshData, lat, lon) {
         : [];
 
     // Карта "ГГГГ-ММ-ДДTЧЧ:00" -> значения. Свежие данные имеют высший приоритет над архивом
-    const byHour = new Map();
     const freshTime = freshData.hourly.time;
     const pollutants = Object.keys(freshData.hourly).filter((field) => field !== 'time');
+
+    if (archiveRows.length === 0) {
+        let allArrays = true;
+        for (let f = 0; f < pollutants.length; f++) {
+            if (!Array.isArray(freshData.hourly[pollutants[f]])) {
+                allArrays = false;
+                break;
+            }
+        }
+        if (allArrays) {
+            return freshData;
+        }
+    }
+
+    const byHour = new Map();
 
     freshTime.forEach((timeStr, i) => {
         const values = {};
@@ -151,13 +165,20 @@ async function mergeWithFresh(freshData, lat, lon) {
     }
 
     const sortedKeys = [...byHour.keys()].sort();
+    const sortedRows = new Array(sortedKeys.length);
+    for (let i = 0; i < sortedKeys.length; i++) {
+        sortedRows[i] = byHour.get(sortedKeys[i]);
+    }
 
     const merged = { ...freshData };
     merged.hourly = { time: sortedKeys };
     for (const field of pollutants) {
-        merged.hourly[field] = sortedKeys.map(
-            (hourKey) => (Object.prototype.hasOwnProperty.call(byHour.get(hourKey), field) ? byHour.get(hourKey)[field] : null)
-        );
+        const out = new Array(sortedRows.length);
+        for (let i = 0; i < sortedRows.length; i++) {
+            const rowObj = sortedRows[i];
+            out[i] = Object.prototype.hasOwnProperty.call(rowObj, field) ? rowObj[field] : null;
+        }
+        merged.hourly[field] = out;
     }
 
     if (archiveAdded) merged.history_merged = true;

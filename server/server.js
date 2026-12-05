@@ -1,9 +1,17 @@
 require('dotenv').config();
 
+const http = require('http');
+const https = require('https');
+const axios = require('axios');
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+
+if (axios && axios.defaults) {
+    axios.defaults.httpAgent = new http.Agent({ keepAlive: true, maxSockets: 24 });
+    axios.defaults.httpsAgent = new https.Agent({ keepAlive: true, maxSockets: 24 });
+}
 
 const apiRoutes = require('./routes/api');
 const aiModule = require('./ai');

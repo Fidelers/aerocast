@@ -1,6 +1,43 @@
+const zlib = require('zlib');
+const crypto = require('crypto');
 const batchAirService = require('../services/batchAirService');
 const spatialCacheService = require('../services/spatialCacheService');
 const timeUtils = require('../services/timeUtils');
+
+const _encodedPayloadCache = new WeakMap();
+
+function getEncodedPayload(payload) {
+    let encoded = _encodedPayloadCache.get(payload);
+    if (!encoded) {
+        const jsonBuf = Buffer.from(JSON.stringify(payload), 'utf8');
+        const gzipBuf = zlib.gzipSync(jsonBuf, { level: 1 });
+        const etag = '"' + crypto.createHash('sha1').update(jsonBuf).digest('base64url') + '"';
+        encoded = { jsonBuf, gzipBuf, etag };
+        _encodedPayloadCache.set(payload, encoded);
+    }
+    return encoded;
+}
+
+function sendFastJson(req, res, statusCode, payload) {
+    if (!res || typeof res.send !== 'function' || typeof res.setHeader !== 'function') {
+        return res.status(statusCode).json(payload);
+    }
+    const { jsonBuf, gzipBuf, etag } = getEncodedPayload(payload);
+    res.setHeader('ETag', etag);
+    res.setHeader('Vary', 'Accept-Encoding');
+
+    if (req?.headers?.['if-none-match'] === etag && statusCode === 200) {
+        return res.status(304).send();
+    }
+
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    const acceptEncoding = String(req?.headers?.['accept-encoding'] || '');
+    if (acceptEncoding.includes('gzip')) {
+        res.setHeader('Content-Encoding', 'gzip');
+        return res.status(statusCode).send(gzipBuf);
+    }
+    return res.status(statusCode).send(jsonBuf);
+}
 
 async function getGridAirQuality(req, res) {
    try {
@@ -62,7 +99,7 @@ async function getGridAirQuality(req, res) {
         }
 
         if (cachedData) {
-            return res.status(200).json(cachedData);
+            return sendFastJson(req, res, 200, cachedData);
         }
 
         try {
@@ -114,7 +151,7 @@ async function getGridAirQuality(req, res) {
                 console.warn('Не удалось записать в кэш:', cacheErr);
             }
 
-            return res.status(200).json(payload);
+            return sendFastJson(req, res, 200, payload);
 
 
         } catch (fetchError) {
@@ -135,7 +172,7 @@ async function getGridAirQuality(req, res) {
                     ...staleGrid,
                     used_source: 'offline_database'
                 };
-                return res.status(200).json(stalePayload);
+                return sendFastJson(req, res, 200, stalePayload);
             }
 
             if (staleGrid) {
