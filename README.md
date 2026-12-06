@@ -10,7 +10,7 @@
 [![MapLibre GL 6](https://img.shields.io/badge/Map-MapLibre%20GL%206-396afc?style=flat-square&logo=maplibre)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/frontend/src/components/MapComponent.jsx)
 [![Express 5](https://img.shields.io/badge/Backend-Express%205%20%7C%20Node.js%2020+-339933?style=flat-square&logo=node.js)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/package.json)
 [![SQLite WAL](https://img.shields.io/badge/Database-SQLite%203%20(WAL)-003b57?style=flat-square&logo=sqlite)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/config/db.js)
-[![Tests Passing](https://img.shields.io/badge/Tests-1%20523%20Unit%20PASS%20%2B%20311%20AI%20E2E-success?style=flat-square&logo=jest)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/tests)
+[![Tests Passing](https://img.shields.io/badge/Tests-1%20523%20Unit%20%2B%20311%20AI%20E2E%20%2B%2037%20UI%20E2E-success?style=flat-square&logo=jest)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/tests)
 [![Code Coverage](https://img.shields.io/badge/Coverage-99.7%25%20Backend%20%7C%2099.4%25%20Frontend-brightgreen?style=flat-square)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/tests)
 [![AI Architecture](https://img.shields.io/badge/Dual--Circuit%20AI-System%201%20%2B%20System%202-7928ca?style=flat-square&logo=openai)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/ai)
 [![License: ISC](https://img.shields.io/badge/License-ISC-blue?style=flat-square)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/README.md#-%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F)
@@ -58,7 +58,7 @@
 - **Картографический движок MapLibre GL 6 (WebGL):** аппаратный рендеринг векторных и растровых карт (OpenStreetMap и ESRI Satellite) с наложением растрового поля интерполяции концентраций методом обратно взвешенных расстояний (IDW) и маскированием строго по полигонам государственной границы РФ 2026 года с непрерывным отображением Чукотки через 180° антимеридиан.
 - **Инклюзивность и доступность:** Светлая/Тёмная темы, 4 палитры для людей с нарушениями цветовосприятия (*Okabe-Ito, Дейтеранопия, Протанопия, Тританопия*), распознавание речи (STT Web Speech API / Whisper) и озвучивание ответов (TTS).
 - **Экспорт аналитики:** выгрузка данных в CSV (с кодировкой UTF-8 BOM для Microsoft Excel), структурированный JSON со сводной статистикой и генерация PNG-графиков динамики высокого разрешения.
-- **Надежность, безопасность и скорость:** усиленный серверный контур (`helmet`, `express-rate-limit`, санитизация промптов и кеша, опциональный `ADMIN_API_KEY`, non-root Docker), ускоренный стек (L1-кэширование в памяти + `gzip` + `ETag 304`, кэширование весов IDW, KV-кэш промпта и `-fa on`/`-ctk q8_0 -ctv q8_0`/`--ctx-size 12288`/`-np 1` для Gemma 4 и `JEV_WORKERS=1` для компактной работы в 6 ГБ VRAM), **1 523 автоматизированных unit- и интеграционных теста** (542 бэкенд с покрытием **99.66% Stmts / 99.05% Branch / 99.40% Funcs / 99.79% Lines** + 981 фронтенд с покрытием **99.37% Stmts / 99.24% Branch / 100% Funcs / 99.61% Lines**) и **311 сквозных E2E-сценариев ИИ** (`JEV`, `Gemma`, `Guardrails`).
+- **Надежность, безопасность и скорость:** усиленный серверный контур (`helmet`, `express-rate-limit`, санитизация промптов и кеша, опциональный `ADMIN_API_KEY`, non-root Docker), ускоренный стек (L1-кэширование в памяти + `gzip` + `ETag 304`, кэширование весов IDW, KV-кэш промпта и `-fa on`/`-ctk q8_0 -ctv q8_0`/`--ctx-size 12288`/`-np 1` для Gemma 4 и `JEV_WORKERS=1` для компактной работы в 6 ГБ VRAM), **1 523 автоматизированных unit- и интеграционных теста** (542 бэкенд с покрытием **99.66% Stmts / 99.05% Branch / 99.40% Funcs / 99.79% Lines** + 981 фронтенд с покрытием **99.37% Stmts / 99.24% Branch / 100% Funcs / 99.61% Lines**), **311 сквозных E2E-сценариев ИИ** (`JEV`, `Gemma`, `Guardrails`) и **37 браузерных UI E2E-тестов** на **Python + pytest + Selenium** ([QA Automation](file:///c:/Users/Administrator/Documents/GitHub/aerocast/QA%20Automation)).
 
 **Разработка:** команда студентов факультета информатики, математики и экономики КГПИ КемГУ (г. Новокузнецк) под руководством **Николаева Артёма Дмитриевича** (автор проекта, ведущий Fullstack-разработчик и архитектор).
 
@@ -76,7 +76,7 @@
 | **System 1 AI** | **Jev-Style-0.8B-Decision-v3** (C++ libllama + FastAPI) | Считывание логитов за 15–35 мс, Guardrails, переключение UI |
 | **System 2 AI** | **Gemma-4-E2B-it-Q4_K_M** (`llama-server` CUDA) | Локальная рассуждающая LLM, метеоаналитика, маскот Ая |
 | **Внешние API** | **Open-Meteo Air Quality** + **OpenWeatherMap** | Основной и резервный каскад источников метеоданных |
-| **Тестирование** | **Vitest 5**, **Jest 30**, **Supertest 7**, **E2E Eval Suite** | 1 523 unit-теста (981 фронтенд, 542 бэкенд) + 311 сквозных E2E-сценариев ИИ (JEV, Gemma, Guardrails) |
+| **Тестирование** | **Vitest 5**, **Jest 30**, **Supertest 7**, **E2E Eval Suite**, **Selenium 4 + pytest** | 1 523 unit-теста (981 фронтенд, 542 бэкенд) + 311 E2E-сценариев ИИ + 37 браузерных UI E2E-тестов (Chrome, POM) |
 | **Инфраструктура** | **Docker**, **Docker Compose**, PowerShell / Bash CLI | Контейнеризация и оркестрация стека, GPU passthrough (CDI/CUDA) |
 
 ---
@@ -156,6 +156,14 @@ aerocast/
 │       ├── server.py
 │       └── requirements.txt
 ├── models/                                 # Локальные веса нейросетей GGUF (Jev-Style, Gemma 4)
+├── QA Automation/                          # Браузерные UI E2E-тесты (Python 3.13 + pytest + Selenium 4, POM)
+│   ├── pages/                              # 8 Page Object классов (Sidebar, Map, RightPanel, Modals, Dynamics, Export, AiChat)
+│   ├── tests/                              # 9 тестовых модулей (37 E2E-тестов, 100% PASS)
+│   ├── conftest.py                         # Фикстуры Chrome WebDriver, проверка поднятого стенда, автоскриншоты
+│   ├── pytest.ini                          # Конфигурация и маркеры pytest
+│   ├── requirements.txt                    # Зависимости Python (selenium, pytest, pytest-html, requests)
+│   ├── run_tests.bat                       # Быстрый запуск UI E2E с генерацией HTML-отчета
+│   └── README.md                           # Документация по запуску Selenium-тестов
 ├── SECRETS/                                # Полная научно-техническая база знаний проекта
 ├── docker-compose.yml                      # Оркестрация сервисов: server, jev-service, llama-server
 ├── launch.bat                              # Менеджер управления проектом для Windows (PowerShell/CMD)
@@ -722,8 +730,9 @@ RED (Падающий тест) ───> GREEN (Минимальный раб�
    • ИИ E2E Eval — System 1 (Jev):       95 сценариев           ──> 95/95 PASS (100.0%, ср. 223 мс)
    • ИИ E2E Eval — System 2 (Gemma):     160 сценариев          ──> 159/160 (99.4%, ср. 3319 мс)
    • ИИ E2E Eval — Guardrails:           56 сценариев           ──> 52/56 (92.9%, ср. 1225 мс)
+   • UI E2E (Python + pytest + Selenium): 9 модулей, 37 тестов  ──> 100% PASS (52.47 с)
    ────────────────────────────────────────────────────────────────────────────────────────────────
-   ИТОГО:                                1 523 unit-теста + 311 сквозных E2E-сценариев ИИ
+   ИТОГО:                                1 523 unit-теста + 311 E2E ИИ + 37 браузерных UI E2E-тестов
 ====================================================================================================
 ```
 
@@ -756,6 +765,16 @@ npm run test:eval:guardrails --prefix server
 
 # Полный сквозной прогон базовых сценариев (System 1 + System 2):
 npm run test:eval --prefix server
+```
+
+### 4. Браузерное UI E2E-тестирование (Python + pytest + Selenium — 37 тестов, 100% PASS):
+Изолированный сьют в [QA Automation](file:///c:/Users/Administrator/Documents/GitHub/aerocast/QA%20Automation) запускается по **уже поднятому стенду** (`http://localhost:5173`):
+```bash
+cd "QA Automation"
+python -m pip install -r requirements.txt
+python -m pytest --html=reports/report.html --self-contained-html   # headless Chrome + HTML-отчёт
+python -m pytest --headed                                           # с видимым окном Chrome
+python -m pytest --debugger-address=127.0.0.1:9222                  # подключение к открытому Chrome
 ```
 
 #### Правила разработки для контрибьюторов:

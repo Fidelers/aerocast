@@ -78,6 +78,7 @@ export default function LayerSwitcher({ activeLayer = 'osm', onLayerChange, targ
       <button
         type="button"
         className="layer-switcher__toggle"
+        data-testid="layer-switcher-toggle"
         onClick={() => setIsOpen((prev) => !prev)}
         title={`Слой: ${currentLabel}`}
         aria-label={currentLabel}
@@ -93,12 +94,14 @@ export default function LayerSwitcher({ activeLayer = 'osm', onLayerChange, targ
       </button>
 
       <div
+        data-testid="layer-switcher-menu"
         className={`layer-switcher__menu ${
           isOpen ? 'layer-switcher__menu--visible' : ''
         }`}
       >
         <button
           type="button"
+          data-testid="layer-option-osm"
           className={`layer-switcher__item ${
             activeLayer === 'osm' ? 'layer-switcher__item--active' : ''
           }`}
@@ -115,6 +118,7 @@ export default function LayerSwitcher({ activeLayer = 'osm', onLayerChange, targ
 
         <button
           type="button"
+          data-testid="layer-option-satellite"
           className={`layer-switcher__item ${
             activeLayer === 'satellite' ? 'layer-switcher__item--active' : ''
           }`}

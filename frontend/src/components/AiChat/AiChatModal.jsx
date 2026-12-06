@@ -1438,6 +1438,7 @@ export default function AiChatModal({
   const chatWindowNode = (
     <div
       className={`ai-chat-window ${embedded ? 'ai-chat-window--embedded' : ''}`}
+      data-testid="ai-chat-window"
       onClick={(e) => e.stopPropagation()}
     >
       <header className="ai-chat-header">
@@ -1492,6 +1493,7 @@ export default function AiChatModal({
               onClick={onOpenSettings}
               title="Настройки"
               aria-label="Настройки"
+              data-testid="ai-chat-settings-btn"
             >
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <circle cx="12" cy="12" r="3"></circle>
@@ -1506,6 +1508,7 @@ export default function AiChatModal({
             onClick={handleNewDialog}
             title="Начать новый диалог"
             aria-label="Начать новый диалог"
+            data-testid="ai-chat-new-dialog-btn"
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
               <polyline points="1 4 1 10 7 10" />
@@ -1519,6 +1522,7 @@ export default function AiChatModal({
             onClick={onClose}
             title="Закрыть чат"
             aria-label="Закрыть чат"
+            data-testid="ai-chat-close-btn"
           >
             &times;
           </button>
@@ -1541,6 +1545,7 @@ export default function AiChatModal({
               className="ai-chat-commands-popover__close"
               onClick={() => setShowCommandsMenu(false)}
               aria-label="Закрыть меню команд"
+              data-testid="ai-chat-commands-close-btn"
             >
               &times;
             </button>
@@ -1568,7 +1573,7 @@ export default function AiChatModal({
         </div>
       )}
 
-        <div className="ai-chat-messages" ref={messagesContainerRef}>
+        <div className="ai-chat-messages" ref={messagesContainerRef} data-testid="ai-chat-messages">
           {messages.map((msg) => {
             const timeStr = new Date(msg.timestamp).toLocaleTimeString([], {
               hour: '2-digit',
@@ -1610,6 +1615,7 @@ export default function AiChatModal({
               ref={inputRef}
               type="text"
               className="ai-chat-input"
+              data-testid="ai-chat-input"
               value={inputMessage}
               onChange={(e) => {
                 if (isListening) handleCancelVoice();
@@ -1661,6 +1667,7 @@ export default function AiChatModal({
             <button
               type="submit"
               className="ai-chat-send-btn"
+              data-testid="ai-chat-send-btn"
               disabled={!inputMessage.trim() || isTranscribing}
               title="Отправить (Enter)"
               aria-label="Отправить сообщение"

@@ -600,6 +600,7 @@ function Sidebar({
   return (
     <aside
       ref={sidebarRef}
+      data-testid="sidebar"
       className={`sidebar ${isOpen ? 'sidebar--open' : ''} ${isAiChatOpen ? 'sidebar--chat-open' : ''}`}
       onTouchStart={onTouchStart}
       onTouchMove={onTouchMove}
@@ -658,6 +659,7 @@ function Sidebar({
             href="#"
             className="sidebar__info-btn"
             aria-label="Информация о проекте"
+            data-testid="sidebar-info-btn"
             onClick={(e) => {
               e.preventDefault();
               if (typeof onClose === 'function') {
@@ -677,6 +679,7 @@ function Sidebar({
               type="button"
               className="sidebar__close-btn"
               aria-label="Закрыть меню"
+              data-testid="sidebar-close-btn"
               onClick={onClose}
             >
               &times;
@@ -707,6 +710,7 @@ function Sidebar({
         <div className="segmented">
           <button
             type="button"
+            data-testid="view-mode-numeric"
             className={`segmented__btn ${viewMode === 'numeric' ? 'segmented__btn--active' : ''}`}
             onClick={() => onViewModeChange?.('numeric')}
           >
@@ -714,6 +718,7 @@ function Sidebar({
           </button>
           <button
             type="button"
+            data-testid="view-mode-color"
             className={`segmented__btn ${viewMode === 'color' ? 'segmented__btn--active' : ''}`}
             onClick={() => onViewModeChange?.('color')}
           >
@@ -721,6 +726,7 @@ function Sidebar({
           </button>
           <button
             type="button"
+            data-testid="view-mode-combo"
             className={`segmented__btn ${(!viewMode || viewMode === 'combo') ? 'segmented__btn--active' : ''}`}
             onClick={() => onViewModeChange?.('combo')}
           >
@@ -731,7 +737,7 @@ function Sidebar({
 
       <section className="geo-nav">
         <h2 className="geo-nav__title">Навигация</h2>
-        <button type="button" className="geo-nav__location-btn" onClick={handleLocationClick} disabled={isGeoLoading}>
+        <button type="button" className="geo-nav__location-btn" data-testid="geo-locate-btn" onClick={handleLocationClick} disabled={isGeoLoading}>
           {isGeoLoading ? 'Определяем...' : 'Моё местоположение'}
         </button>
         {geoError && (
@@ -743,7 +749,7 @@ function Sidebar({
 
       <section className="date-nav">
         <h2 className="date-nav__title">Навигация по времени</h2>
-        <div className="days" ref={daysContainerRef}>
+        <div className="days" ref={daysContainerRef} data-testid="days-container">
           {days.length === 0 ? (
             <span className="time-nav__empty">Нет данных о датах</span>
           ) : (
@@ -765,6 +771,7 @@ function Sidebar({
                   title={day.dateStr}
                   data-is-current={isDayActive ? 'true' : undefined}
                   data-is-today={day.isToday ? 'true' : undefined}
+                  data-testid={`day-card-${day.dateStr}`}
                 >
                   <span className="day-card__label">{day.dayOfWeek}</span>
                   <span className="day-card__num">{day.dayOfMonth}</span>
@@ -805,7 +812,7 @@ function Sidebar({
 
       <section className="time-nav">
         <h2 className="time-nav__title">Время суток</h2>
-        <div className="times">
+        <div className="times" data-testid="times-container">
           {!currentDay || currentDay.hours.length === 0 ? (
             <span className="time-nav__empty">Нет доступных часов</span>
           ) : (
@@ -828,6 +835,7 @@ function Sidebar({
                   onClick={() => handleHourClick(hourItem.index)}
                   title={isNow ? 'Ближайшее текущее время' : undefined}
                   data-is-now={isNow ? 'true' : undefined}
+                  data-testid={`time-btn-${hourItem.timeLabel}`}
                 >
                   {hourItem.timeLabel}
                 </button>

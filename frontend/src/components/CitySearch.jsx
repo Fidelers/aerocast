@@ -118,6 +118,7 @@ export default function CitySearch({ onLocationSelect, onCitySelect }) {
       </label>
       <input
         id="city-search"
+        data-testid="city-search-input"
         className="city-search__input"
         type="search"
         placeholder="Город"
@@ -127,7 +128,7 @@ export default function CitySearch({ onLocationSelect, onCitySelect }) {
         autoComplete="off"
       />
       {isOpen && (
-        <div className="city-search__dropdown">
+        <div className="city-search__dropdown" data-testid="city-search-dropdown">
           {results.length > 0 ? (
             <ul className="city-search__list">
               {results.map((item, index) => (
@@ -138,6 +139,7 @@ export default function CitySearch({ onLocationSelect, onCitySelect }) {
                   <button
                     type="button"
                     className="city-search__item-btn"
+                    data-testid="city-search-item"
                     onClick={() => handleItemClick(item)}
                   >
                     {item.display_name}
@@ -146,7 +148,7 @@ export default function CitySearch({ onLocationSelect, onCitySelect }) {
               ))}
             </ul>
           ) : (
-            <div className="city-search__empty">Город не найден</div>
+            <div className="city-search__empty" data-testid="city-search-empty">Город не найден</div>
           )}
         </div>
       )}

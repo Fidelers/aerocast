@@ -31,6 +31,7 @@ export default function AboutModal({ isOpen, onClose }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="about-modal-title"
+        data-testid="about-modal-card"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="modal-header">
@@ -49,6 +50,7 @@ export default function AboutModal({ isOpen, onClose }) {
             type="button"
             className="modal-close-btn"
             aria-label="Закрыть"
+            data-testid="about-modal-close-btn"
             onClick={onClose}
           >
             &times;

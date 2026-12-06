@@ -316,6 +316,7 @@ export default function RightAirPanel({
   return (
     <aside
       ref={panelRef}
+      data-testid="right-air-panel"
       className="right-air-panel"
       aria-label="Детальная информация о качестве воздуха"
       onAnimationEnd={() => {
@@ -363,6 +364,7 @@ export default function RightAirPanel({
       <div className="aqi-summary">
         <div
           className="aqi-indicator aqi-indicator--interactive"
+          data-testid="aqi-indicator"
           data-level={aqiInfo.level}
           style={{ backgroundColor: aqiInfo.hex }}
           role="button"
@@ -429,6 +431,7 @@ export default function RightAirPanel({
                 key={item.key}
                 type="button"
                 data-key={item.key}
+                data-testid={`pollutant-tile-${item.key}`}
                 data-level={assessment.level}
                 data-pinned={isPinned ? 'true' : undefined}
                 aria-pressed={isPinned}
@@ -475,7 +478,7 @@ export default function RightAirPanel({
         </div>
       </div>
 
-      <div className="general-info-card fade-in" key={selectedKey}>
+      <div className="general-info-card fade-in" key={selectedKey} data-testid="general-info-card">
         <div className="general-info-card__header-row">
           <h4 className="general-info-card__heading">Общая информация</h4>
           {pinnedKey === selectedKey && (
@@ -491,7 +494,7 @@ export default function RightAirPanel({
             </span>
           )}
         </div>
-        <div className="info-title">{currentMeta.name}</div>
+        <div className="info-title" data-testid="general-info-title">{currentMeta.name}</div>
         <p className="info-description">{currentMeta.description}</p>
         <div className="info-sources">
           <strong>Источники:</strong> {currentMeta.sources}

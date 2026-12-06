@@ -326,6 +326,7 @@ export default function PollutionDynamicsModal({
           <button
             type="button"
             className="dynamics-modal-close"
+            data-testid="dynamics-modal-close-btn"
             onClick={onClose}
             aria-label="Закрыть окно"
           >
@@ -341,6 +342,7 @@ export default function PollutionDynamicsModal({
             <div className="dynamics-range-presets" role="group" aria-label="Предустановленные диапазоны дат">
               <button
                 type="button"
+                data-testid="preset-day-btn"
                 className={`dynamics-preset-btn ${rangePreset === 'day' && !customRange ? 'dynamics-preset-btn--active' : ''}`}
                 onClick={() => {
                   setRangePreset('day');
@@ -352,6 +354,7 @@ export default function PollutionDynamicsModal({
               </button>
               <button
                 type="button"
+                data-testid="preset-3days-btn"
                 className={`dynamics-preset-btn ${rangePreset === '3days' && !customRange ? 'dynamics-preset-btn--active' : ''}`}
                 onClick={() => {
                   setRangePreset('3days');
@@ -363,6 +366,7 @@ export default function PollutionDynamicsModal({
               </button>
               <button
                 type="button"
+                data-testid="preset-week-btn"
                 className={`dynamics-preset-btn ${rangePreset === 'week' && !customRange ? 'dynamics-preset-btn--active' : ''}`}
                 onClick={() => {
                   setRangePreset('week');
@@ -374,6 +378,7 @@ export default function PollutionDynamicsModal({
               </button>
               <button
                 type="button"
+                data-testid="preset-all-btn"
                 className={`dynamics-preset-btn ${rangePreset === 'all' && !customRange ? 'dynamics-preset-btn--active' : ''}`}
                 onClick={() => {
                   setRangePreset('all');

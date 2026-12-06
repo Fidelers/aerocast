@@ -1052,6 +1052,6 @@ export default function MapComponent({
     }, []);
 
     return (
-        <div ref={mapContainer} style={{ width: '100%', height: '100%' }} />
+        <div ref={mapContainer} data-testid="map-container" style={{ width: '100%', height: '100%' }} />
     );
 }

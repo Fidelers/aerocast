@@ -185,6 +185,7 @@ export default function AyaMascot({
   return (
       <div
           className={`aya-mascot aya-mascot--${size}`}
+          data-testid={`aya-mascot-${size}`}
           onClick={handleClick}
           onMouseEnter={() => setIsHovered(true)}
           onMouseLeave={() => setIsHovered(false)}
