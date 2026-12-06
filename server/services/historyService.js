@@ -111,16 +111,21 @@ async function mergeWithFresh(freshData, lat, lon) {
     const lon2 = Number(Number(lon).toFixed(2));
 
     const db = await getDbOrNull();
-    const archiveRows = db
-        ? await db.all(
-            `SELECT timestamp, pollutant_data, source
-             FROM air_quality_history
-             WHERE latitude = ? AND longitude = ?
-               AND timestamp >= ?
-             ORDER BY timestamp ASC`,
-            [lat2, lon2, Date.now() - SEVEN_DAYS_MS]
-        )
-        : [];
+    let archiveRows = [];
+    if (db) {
+        try {
+            archiveRows = await db.all(
+                `SELECT timestamp, pollutant_data, source
+                 FROM air_quality_history
+                 WHERE latitude = ? AND longitude = ?
+                   AND timestamp >= ?
+                 ORDER BY timestamp ASC`,
+                [lat2, lon2, Date.now() - SEVEN_DAYS_MS]
+            );
+        } catch (error) {
+            archiveRows = [];
+        }
+    }
 
     // Карта "ГГГГ-ММ-ДДTЧЧ:00" -> значения. Свежие данные имеют высший приоритет над архивом
     const freshTime = freshData.hourly.time;

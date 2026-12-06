@@ -241,6 +241,26 @@ describe('Controller: airController.getAirQuality', () => {
             expect(historyService.mergeWithFresh).toHaveBeenCalledWith(primaryData, lat, lon);
             expect(res.json).toHaveBeenCalledWith(primaryData);
         });
+
+        it('должен отдавать свежие данные, даже если запись в cacheService завершилась с ошибкой', async () => {
+            const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+            const primaryData = {
+                latitude: lat,
+                longitude: lon,
+                used_source: 'open-meteo',
+                hourly: { time: ['2026-09-19T12:00'], pm10: [15] }
+            };
+
+            req.query = { lat: String(lat), lon: String(lon), source: 'open-meteo' };
+            primaryAirService.fetchAirQuality.mockResolvedValue(primaryData);
+            cacheService.setCache.mockRejectedValueOnce(new Error('SQLITE_READONLY'));
+
+            await airController.getAirQuality(req, res);
+
+            expect(res.status).not.toHaveBeenCalledWith(500);
+            expect(res.json).toHaveBeenCalledWith(primaryData);
+            warnSpy.mockRestore();
+        });
     });
 
     describe('Стратегия источника: open-weather-map', () => {

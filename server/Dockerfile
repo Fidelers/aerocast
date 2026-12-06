@@ -19,9 +19,13 @@ RUN npm ci --omit=dev --build-from-source=sqlite3
 # Копируем код
 COPY server/ .
 
-RUN mkdir -p /app/data && chown -R node:node /app
-USER node
+COPY server/docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
+RUN sed -i 's/\r$//' /usr/local/bin/docker-entrypoint.sh \
+    && chmod +x /usr/local/bin/docker-entrypoint.sh \
+    && mkdir -p /app/data \
+    && chown -R node:node /app
 
 EXPOSE 3000
 
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["node", "server.js"]

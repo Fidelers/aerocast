@@ -232,5 +232,29 @@ describe('Service: cacheService', () => {
             const res = await cacheService.getCache('err_key');
             expect(res).toEqual({ status: 'ok' });
         });
+
+        it('должен деградировать во in-memory Map при SQLITE_READONLY во время записи/чтения/очистки', async () => {
+            const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+            const roError = Object.assign(new Error('SQLITE_READONLY: attempt to write a readonly database'), {
+                code: 'SQLITE_READONLY'
+            });
+            const roDb = {
+                get: jest.fn().mockRejectedValue(roError),
+                run: jest.fn().mockRejectedValue(roError)
+            };
+            dbConfig.getDB.mockReturnValue(roDb);
+
+            await expect(cacheService.setCache('ro_key', { aqi: 39 }, 3600)).resolves.toBeUndefined();
+            const cached = await cacheService.getCache('ro_key');
+            expect(cached).toEqual({ aqi: 39 });
+
+            roDb.get.mockResolvedValueOnce(undefined);
+            const stats = await cacheService.getCacheStats();
+            expect(stats.entries).toBeGreaterThanOrEqual(1);
+
+            const cleared = await cacheService.clear('ro_key');
+            expect(cleared).toBe(1);
+            warnSpy.mockRestore();
+        });
     });
 });

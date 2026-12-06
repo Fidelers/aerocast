@@ -5,12 +5,17 @@ services:
       dockerfile: server/Dockerfile
     ports:
       - "3000:3000"
+    env_file:
+      - path: ./server/.env
+        required: false
     environment:
       - LLM_BASE_URL=http://llama-server:8080/v1
-      - LLM_MAX_TOKENS=1024
+      - LLM_MODEL=gemma-4-E2B-it-Q4_K_M
+      - LLM_MAX_TOKENS=2048
       - LLM_MAX_CHAR_LIMIT=3000
       - JEV_BASE_URL=http://jev-service:8001
       - DB_PATH=/app/data/cache.db
+      - API_TIMEOUT_MS=5000
     volumes:
       - ./server/data:/app/data
       - ./server/ai:/app/ai
@@ -58,11 +63,12 @@ services:
       --port 8080
       -ngl 99
       --ctx-size 12288
-      -n 1024
+      -n 2048
       -np 1
       -fa on
       -ctk q8_0
       -ctv q8_0
+      --reasoning off
       --cache-prompt
       --slot-prompt-similarity 0.3
       --no-context-shift

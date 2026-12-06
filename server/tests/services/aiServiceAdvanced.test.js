@@ -251,6 +251,27 @@ describe('aiService advanced coverage for LLM response post-processing', () => {
         expect(res.reply).toContain('Пик зафиксирован в 20:00.');
     });
 
+    it('обрезает оборванное на полуслове предложение при finish_reason=length до последнего законченного предложения', async () => {
+        const cutMidWordReply = 'Хмпф! Вот прогноз качества воздуха на ближайшие три дня. ' +
+            'Сегодня воздух хороший и можно спокойно гулять. ' +
+            'Если вдруг увидишь, что качество воздуха ухудшается до категории «Плохо» (61-80), лучше ограни';
+        jest.spyOn(axios, 'post').mockResolvedValueOnce({
+            data: {
+                choices: [{
+                    message: { content: cutMidWordReply },
+                    finish_reason: 'length'
+                }]
+            }
+        });
+
+        const res = await aiService.sendChatMessage({
+            userMessage: 'покажи прогноз',
+            isFollowUpAnalytics: true
+        });
+        expect(res.reply).not.toContain('ограни');
+        expect(res.reply).toBe('Хмпф! Вот прогноз качества воздуха на ближайшие три дня. Сегодня воздух хороший и можно спокойно гулять.');
+    });
+
     it('корректирует грамматику на вопрос "ты мог бы" на "я могла бы"', async () => {
         jest.spyOn(axios, 'post').mockResolvedValueOnce({
             data: {

@@ -123,7 +123,11 @@ async function getAirQuality(req, res) {
             });
         }
 
-        await cacheService.setCache(cacheKey, freshData, 3600);
+        try {
+            await cacheService.setCache(cacheKey, freshData, 3600);
+        } catch (cacheErr) {
+            console.warn('Не удалось записать данные воздуха в кэш:', cacheErr.message);
+        }
 
         // Асинхронное накопление архива (INSERT OR IGNORE) без блокировки потока
         historyService.saveFromResponse(freshData).catch(err => {

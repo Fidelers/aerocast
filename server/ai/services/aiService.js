@@ -1216,36 +1216,39 @@ async function sendChatMessage({
             reply = uniqueSentences.join(' ').trim();
         }
 
+        const findLastSentenceEnd = (text, minCutoff = 200) => {
+            const sentenceEndMatches = [...text.matchAll(/(?<!\b\d)[.!?✨~](?=\s|$)/g)];
+            if (sentenceEndMatches.length === 0) return -1;
+            const lastMatch = sentenceEndMatches[sentenceEndMatches.length - 1];
+            return lastMatch.index > minCutoff ? lastMatch.index : -1;
+        };
+
         const charLimit = aiConfig.maxCharLimit || 2500;
         if (reply.length > charLimit) {
             const textChunk = reply.substring(0, charLimit);
-            const sentenceEndMatches = [...textChunk.matchAll(/(?<!\b\d)[.!?✨~](?=\s|$)/g)];
-            if (sentenceEndMatches.length > 0) {
-                const lastMatch = sentenceEndMatches[sentenceEndMatches.length - 1];
-                const cutoff = lastMatch.index;
-                if (cutoff > 200) {
-                    reply = textChunk.substring(0, cutoff + 1).trim();
-                }
+            const cutoff = findLastSentenceEnd(textChunk, 200);
+            if (cutoff !== -1) {
+                reply = textChunk.substring(0, cutoff + 1).trim();
             } else {
                 const spaceCutoff = textChunk.lastIndexOf(' ');
                 reply = (spaceCutoff > 200 ? textChunk.substring(0, spaceCutoff) : textChunk).trim() + '...';
             }
         }
 
-        // Защита от оборванных на полуслове фраз при генерации LLM (например, "в 04:", висячие двоеточия/запятые/тире)
+        // Защита от оборванных на полуслове фраз при генерации LLM (например, "в 04:", висячие двоеточия/запятые/тире или обрыв по лимиту токенов)
         if (reply) {
-            if (/(?:[\s,;:\-—–]+|\b\d{1,2}:)\s*$/.test(reply)) {
+            const hasDanglingEnding = /(?:[\s,;:\-—–]+|\b\d{1,2}:)\s*$/.test(reply);
+            const isTokenCutoffMidSentence = choice?.finish_reason === 'length' && !/[.!?✨~)"'»]$/.test(reply.trim());
+            if (hasDanglingEnding || isTokenCutoffMidSentence) {
                 reply = reply.replace(/(?:[\s,;:\-—–]+|\b\d{1,2}:)\s*$/g, '').trim();
-                if (!/[.!?✨~)\"']$/.test(reply)) {
-                    const sentenceEndMatches = [...reply.matchAll(/(?<!\b\d)[.!?✨~](?=\s|$)/g)];
-                    if (sentenceEndMatches.length > 0) {
-                        const lastMatch = sentenceEndMatches[sentenceEndMatches.length - 1];
-                        const cutoff = lastMatch.index;
-                        if (cutoff > 200) {
-                            reply = reply.substring(0, cutoff + 1).trim();
-                        } else {
-                            reply += '.';
-                        }
+                if (!/[.!?✨~)"'»]$/.test(reply)) {
+                    const minCutoff = isTokenCutoffMidSentence ? 40 : 200;
+                    const cutoff = findLastSentenceEnd(reply, minCutoff);
+                    if (cutoff !== -1) {
+                        reply = reply.substring(0, cutoff + 1).trim();
+                    } else if (isTokenCutoffMidSentence) {
+                        const spaceCutoff = reply.lastIndexOf(' ');
+                        reply = (spaceCutoff > 20 ? reply.substring(0, spaceCutoff) : reply).trim() + '...';
                     } else {
                         reply += '.';
                     }
@@ -1253,8 +1256,8 @@ async function sendChatMessage({
             }
         }
 
-        // Удаление оборванных номеров списков в конце ответа ("1)", "2.")
-        reply = reply.replace(/\s*\b\d+[\.\)]\s*$/g, '').trim();
+        // Удаление оборванных номеров списков в конце ответа ("1)", "2.") без повреждения времени ("20:00.")
+        reply = reply.replace(/(?:^|\s+)\d+[\.\)]\s*$/g, '').trim();
 
         reply = fixFeminineGrammar(reply);
         reply = ensureFemininePersonaReply(cleanUserMessage, reply);

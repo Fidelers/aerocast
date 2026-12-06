@@ -19,7 +19,7 @@ function extractComponents(components) {
 }
 
 async function fetchAirQuality(lat, lon) {
-    const apiKey = process.env.BACKUP_API_KEY;
+    const apiKey = String(process.env.BACKUP_API_KEY || '').trim();
     if (!apiKey) {
         throw new Error('Резервный источник недоступен: отсутствует API key (BACKUP_API_KEY)');
     }
