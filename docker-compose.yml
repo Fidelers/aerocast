@@ -31,7 +31,7 @@ services:
     environment:
       - OMP_NUM_THREADS=4
       - JEV_GPU_LAYERS=99
-      - JEV_WORKERS=2
+      - JEV_WORKERS=1
       - JEV_MANY_MODE=exact
       - JEV_FLASH_ATTN=auto
       - PYTHONUNBUFFERED=1
@@ -57,9 +57,9 @@ services:
       --host 0.0.0.0
       --port 8080
       -ngl 99
-      --ctx-size 16384
+      --ctx-size 12288
       -n 1024
-      -np 2
+      -np 1
       -fa on
       -ctk q8_0
       -ctv q8_0

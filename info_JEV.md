@@ -173,7 +173,7 @@ Invoke-WebRequest -Uri "https://huggingface.co/chaoliangUNSW/Jev-Style-0.8B-Deci
     environment:
       - OMP_NUM_THREADS=4
       - JEV_GPU_LAYERS=99
-      - JEV_WORKERS=2
+      - JEV_WORKERS=1
       - JEV_MANY_MODE=exact
       - JEV_FLASH_ATTN=auto
       - PYTHONUNBUFFERED=1
@@ -269,7 +269,7 @@ node server/ai/tests/evalRunner.js --target=jev
 **Результат прогона:** **95 из 95 PASSED (100.0% точность)**, средняя задержка на последнем прогоне снизилась до **223 мс** (4 одновременных запроса в пуле из 2 воркеров выполняются за **105 мс** суммарно).
 
 ### Защита, пул воркеров и устойчивость `docker/jev-service/server.py`:
-- Пул из `JEV_WORKERS=2` экземпляров `jev-score` (`queue.LifoQueue`) с безопасной пересборкой упавшего воркера (`_ensure_worker_alive`) и синхронизацией инициализации через `_engine_lock`.
+- Пул `jev-score` (`queue.LifoQueue`, по умолчанию `JEV_WORKERS=1` для укладки в 6 ГБ VRAM; масштабируется до `2–4` при наличии VRAM) с безопасной пересборкой упавшего воркера (`_ensure_worker_alive`) и синхронизацией инициализации через `_engine_lock`.
 - Лимиты входного запроса: не более `32` вопросов в `/decide_many` и не более `32 768` байт сериализованного `state`.
 - Маскирование внутренних исключений в ответах HTTP `500` (`"Internal inference error"`).
 
