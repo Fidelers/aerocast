@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, cleanup, fireEvent } from '@testing-library/react';
 import { getAqiInfo } from '../../src/types';
 import { resolveGridTimeIndex } from '../../src/components/MapComponent';
-import React from 'react';
 
 // Подготовка hoisted моков для Vitest
 const {
@@ -21,9 +20,7 @@ const {
     mockSetLayoutProperty,
     mockSetMaxZoom,
     getCreatedMarkers,
-    clearCreatedMarkers,
-    getCreatedPopups,
-    clearCreatedPopups
+    clearCreatedMarkers
 } = vi.hoisted(() => {
     const mockFlyTo = vi.fn();
     const mockRemove = vi.fn();

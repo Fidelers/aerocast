@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import russiaBoundaries, { isPointInCoverage, isPointInPolygon } from '../../src/utils/russiaBoundary2026';
+import russiaBoundaries, { isPointInCoverage } from '../../src/utils/russiaBoundary2026';
 
 describe('russiaBoundary2026 (границы РФ и зона покрытия)', () => {
     it('экспортирует корректный массив полигонов границ РФ', () => {

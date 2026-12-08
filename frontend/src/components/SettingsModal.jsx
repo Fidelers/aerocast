@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
+import useFocusTrap from '../hooks/useFocusTrap';
 import '../styles/SettingsModal.css';
 
 export const STANDARD_PALETTE = [
@@ -52,9 +53,6 @@ export const COLORBLIND_PALETTES = {
   ]
 };
 
-// Для обратной совместимости
-const COLORBLIND_PALETTE = COLORBLIND_PALETTES.okabe;
-
 export default function SettingsModal({
   isOpen,
   onClose,
@@ -87,6 +85,9 @@ export default function SettingsModal({
   const [localMascotMode, setLocalMascotMode] = useState(() => {
     return localStorage.getItem('aerocast_mascot_mode') || 'mascot';
   });
+
+  const modalRef = useRef(null);
+  useFocusTrap(modalRef, isOpen);
 
   const currentTheme = theme !== undefined ? theme : localTheme;
   const currentColorBlind = isColorBlind !== undefined ? isColorBlind : localColorBlind;
@@ -166,6 +167,8 @@ export default function SettingsModal({
       onClick={onClose}
     >
       <div
+        ref={modalRef}
+        tabIndex={-1}
         className="settings-modal__card"
         role="dialog"
         aria-modal="true"

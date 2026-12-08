@@ -90,8 +90,7 @@ export function interpolatePoint(lat, lon, points, options = {}) {
         minVal = DEFAULT_MIN_VAL,
         maxVal = DEFAULT_MAX_VAL,
         timeIndex = null,
-        useMercator = true,
-        pixelMask = null
+        useMercator = true
     } = options;
 
     const validPoints = sanitizePoints(points, timeIndex);

@@ -1,6 +1,7 @@
 
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import AyaMascot from './AyaMascot';
+import useFocusTrap from '../../hooks/useFocusTrap';
 import { AYA_CHAT_DOCK_PHRASES } from '../../utils/ayaPhrases';
 import { findDefaultTimeIndex, computeForecast3Days, computeAirHistory, formatSelectedTimeInfo, computeAllDaysSummary } from '../../utils/timeUtils';
 import '../../styles/AiChatModal.css';
@@ -290,7 +291,7 @@ export function detectClientCityIntent(text) {
   }
 
   if (!cityRaw) {
-    const CAP_CITY_REGEX = /(?:^|\s)(?:в|во|на|к|до)\s+(?:городе\s+|город\s+)?([А-ЯЁ][а-яё\-]+(?:\s+[А-ЯЁ][а-яё\-]+)?)/g;
+    const CAP_CITY_REGEX = /(?:^|\s)(?:в|во|на|к|до)\s+(?:городе\s+|город\s+)?([А-ЯЁ][а-яё-]+(?:\s+[А-ЯЁ][а-яё-]+)?)/g;
     let inMatch;
     while ((inMatch = CAP_CITY_REGEX.exec(clean)) !== null) {
       let cand = inMatch[1].trim().replace(/[.,!?;:()]+$/, '').trim();
@@ -331,7 +332,7 @@ export function detectClientCityIntent(text) {
 export function detectClientCityFromReply(replyText) {
   if (!replyText || typeof replyText !== 'string') return null;
   const clean = replyText.trim();
-  const replyMatch = clean.match(/(?:перемещаюсь|перемещаемся|открываю|летим|перелетаем|перехожу|переходим|показываю)\s+(?:в|во|на)?\s*(?:город\s+)?([а-яёА-ЯЁa-zA-Z0-9\s-]+?)(?:,|\.|\!|\?|\s+смотрю|\s+проверяю|\s+глянем|\s+на\s+карте)/i);
+  const replyMatch = clean.match(/(?:перемещаюсь|перемещаемся|открываю|летим|перелетаем|перехожу|переходим|показываю)\s+(?:в|во|на)?\s*(?:город\s+)?([а-яёА-ЯЁa-zA-Z0-9\s-]+?)(?:,|\.|!|\?|\s+смотрю|\s+проверяю|\s+глянем|\s+на\s+карте)/i);
   if (replyMatch) {
     const rawCity = replyMatch[1].trim().replace(/[.,!?;:()]+$/, '').trim();
     if (isClientNotCityName(rawCity)) return null;
@@ -376,6 +377,8 @@ export default function AiChatModal({
   const [inputMessage, setInputMessage] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showCommandsMenu, setShowCommandsMenu] = useState(false);
+  const modalRef = useRef(null);
+  useFocusTrap(modalRef, Boolean(isOpen && !embedded));
 
   const currentEmotion = useMemo(() => {
     if (isLoading) return 'think';
@@ -695,7 +698,7 @@ export default function AiChatModal({
           });
         }
       }
-    } catch (e) {
+    } catch {
       if (generation === dialogGenerationRef.current) {
         const fallbackContent = formatTargetAnalyticsReply(cityName, targetAnalytics);
         if (fallbackContent) {
@@ -978,7 +981,7 @@ export default function AiChatModal({
       isRequestingRef.current = false;
       setIsLoading(false);
     }
-  }, [appendMessage]);
+  }, [appendMessage, triggerFollowUpAnalytics]);
 
   const handleSendMessage = useCallback((e, directText = null) => {
     e?.preventDefault?.();
@@ -993,13 +996,13 @@ export default function AiChatModal({
       if (recognitionRef.current) {
         try {
           recognitionRef.current.abort();
-        } catch {}
+        } catch { /* ignore */ }
         recognitionRef.current = null;
       }
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
         try {
           mediaRecorderRef.current.stop();
-        } catch {}
+        } catch { /* ignore */ }
         mediaRecorderRef.current = null;
       }
       setIsListening(false);
@@ -1042,7 +1045,7 @@ export default function AiChatModal({
     if (abortControllerRef.current) {
       try {
         abortControllerRef.current.abort();
-      } catch {}
+      } catch { /* ignore */ }
       abortControllerRef.current = null;
     }
 
@@ -1127,21 +1130,21 @@ export default function AiChatModal({
     if (recognitionRef.current) {
       try {
         recognitionRef.current.abort();
-      } catch {}
+      } catch { /* ignore */ }
       recognitionRef.current = null;
     }
 
     if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
       try {
         mediaRecorderRef.current.stop();
-      } catch {}
+      } catch { /* ignore */ }
       mediaRecorderRef.current = null;
     }
 
     if (mediaStreamRef.current) {
       try {
         mediaStreamRef.current.getTracks().forEach((track) => track.stop());
-      } catch {}
+      } catch { /* ignore */ }
       mediaStreamRef.current = null;
     }
 
@@ -1161,12 +1164,12 @@ export default function AiChatModal({
       if (recognitionRef.current) {
         try {
           recognitionRef.current.stop();
-        } catch {}
+        } catch { /* ignore */ }
       }
       if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
         try {
           mediaRecorderRef.current.stop();
-        } catch {}
+        } catch { /* ignore */ }
       }
       return;
     }
@@ -1216,7 +1219,7 @@ export default function AiChatModal({
     if (SpeechRecognition) {
       try {
         stream.getTracks().forEach((track) => track.stop());
-      } catch {}
+      } catch { /* ignore */ }
 
       try {
         const recognition = new SpeechRecognition();
@@ -1234,7 +1237,7 @@ export default function AiChatModal({
             silenceTimerRef.current = setTimeout(() => {
               try {
                 recognitionRef.current.stop();
-              } catch {}
+              } catch { /* ignore */ }
             }, 3000);
           }
         };
@@ -1357,7 +1360,7 @@ export default function AiChatModal({
           isListeningRef.current = false;
           try {
             stream.getTracks().forEach((track) => track.stop());
-          } catch {}
+          } catch { /* ignore */ }
           mediaStreamRef.current = null;
 
           if (isCancelledRef.current) {
@@ -1380,7 +1383,7 @@ export default function AiChatModal({
         console.error('Failed to start MediaRecorder:', err);
         try {
           stream.getTracks().forEach((track) => track.stop());
-        } catch {}
+        } catch { /* ignore */ }
         setIsListening(false);
         isListeningRef.current = false;
       }
@@ -1389,7 +1392,7 @@ export default function AiChatModal({
 
     try {
       stream.getTracks().forEach((track) => track.stop());
-    } catch {}
+    } catch { /* ignore */ }
     const fallbackMsg = {
       id: `sys-${Date.now()}`,
       role: 'assistant',
@@ -1399,7 +1402,7 @@ export default function AiChatModal({
       timestamp: Date.now()
     };
     appendMessage(fallbackMsg);
-  }, [appendMessage, isTranscribing, isListening, handleSendMessage, sendVoiceBlobToBackend]);
+  }, [appendMessage, handleSendMessage, sendVoiceBlobToBackend]);
 
   useEffect(() => {
     if (!isOpen && isListening) {
@@ -1710,7 +1713,7 @@ export default function AiChatModal({
   }
 
   return (
-    <div className="ai-chat-overlay" onClick={onClose} role="dialog" aria-modal="true">
+    <div ref={modalRef} tabIndex={-1} className="ai-chat-overlay" onClick={onClose} role="dialog" aria-modal="true">
       {chatWindowNode}
     </div>
   );

@@ -1,8 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import Logo from '../assets/icons/logo.svg';
+import useFocusTrap from '../hooks/useFocusTrap';
 import '../styles/AboutModal.css';
 
 export default function AboutModal({ isOpen, onClose }) {
+  const modalRef = useRef(null);
+  useFocusTrap(modalRef, isOpen);
   useEffect(() => {
     if (!isOpen) return;
 
@@ -27,6 +30,8 @@ export default function AboutModal({ isOpen, onClose }) {
       onClick={onClose}
     >
       <div
+        ref={modalRef}
+        tabIndex={-1}
         className="modal-content"
         role="dialog"
         aria-modal="true"

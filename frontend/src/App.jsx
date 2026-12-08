@@ -6,7 +6,7 @@ import AboutModal from './components/AboutModal';
 import SettingsModal from './components/SettingsModal';
 import RightAirPanel from './components/RightAirPanel';
 import LayerSwitcher from './components/LayerSwitcher';
-import { findDefaultTimeIndex, parseIsoTimeString, formatDateKey, isForecastTime } from './utils/timeUtils';
+import { findDefaultTimeIndex, parseIsoTimeString, isForecastTime } from './utils/timeUtils';
 import useAirGrid from './hooks/useAirGrid';
 import { isPointInCoverage } from './utils/russiaBoundary2026';
 import PollutionDynamicsModal from './components/PollutionDynamicsModal';
@@ -71,6 +71,10 @@ function App({ referenceDate } = {}) {
     }, [referenceDate]);
 
     const activeReferenceDate = referenceDate || currentTime;
+    const activeReferenceDateRef = useRef(activeReferenceDate);
+    useEffect(() => {
+        activeReferenceDateRef.current = activeReferenceDate;
+    }, [activeReferenceDate]);
 
     const [coverageWarning, setCoverageWarning] = useState(null);
     const [isCoverageWarningVisible, setIsCoverageWarningVisible] = useState(false);
@@ -216,7 +220,7 @@ function App({ referenceDate } = {}) {
                     }
 
                     if (targetIndex === null) {
-                        targetIndex = findDefaultTimeIndex(data.hourly.time, activeReferenceDate);
+                        targetIndex = findDefaultTimeIndex(data.hourly.time, activeReferenceDateRef.current);
                     }
 
                     setSelectedTimeIndex(targetIndex);
@@ -246,7 +250,7 @@ function App({ referenceDate } = {}) {
         setIsMobileSidebarOpen(false);
         let targetLat = null;
         let targetLon = null;
-        let targetName = null;
+        let targetName;
         if (typeof loc === 'object' && loc !== null) {
             targetName = loc.name || loc.cityName || loc.display_name || null;
             if (loc.lat == null || loc.lon == null) {
@@ -312,6 +316,7 @@ function App({ referenceDate } = {}) {
                 { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
             );
         } catch {
+            /* геолокация недоступна */
         }
 
         return () => {

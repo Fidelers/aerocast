@@ -225,6 +225,7 @@ function getOrBuildClipMaskEntry(polygons, bbox, width, height, useMercator) {
                             }
                         }
                     } catch {
+                        /* ignore OffscreenCanvas/getImageData failure */
                     }
                 }
             }
@@ -402,12 +403,6 @@ export function clipCanvasToPolygons(ctx, polygons, bbox, width, height, options
     const lonSpan = maxLon - minLon;
     const latSpan = maxLat - minLat;
     if (lonSpan <= 0 || latSpan <= 0) return;
-
-    const useMercator = options?.useMercator !== false;
-    const minMercY = useMercator ? latToMercator(minLat) : null;
-    const maxMercY = useMercator ? latToMercator(maxLat) : null;
-    const mercDiff = useMercator ? maxMercY - minMercY : null;
-    const hasValidMerc = useMercator && mercDiff !== null && mercDiff > 0;
 
     const entry = getOrBuildClipMaskEntry(polygons, bbox, width, height, options?.useMercator !== false);
     if (!entry) return;

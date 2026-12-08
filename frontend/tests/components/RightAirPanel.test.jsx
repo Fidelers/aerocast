@@ -111,7 +111,7 @@ describe('RightAirPanel component', () => {
         // Значение AQI должно быть прочерком
         const aqiValue = container.querySelector('.aqi-indicator__number');
         expect(aqiValue).toBeTruthy();
-        expect(aqiValue.textContent.trim()).toMatch(/^[–\-]$/);
+        expect(aqiValue.textContent.trim()).toMatch(/^[–-]$/);
 
         // Текстовая оценка должна быть 'нет данных'
         const aqiLabel = container.querySelector('.aqi-indicator__label');

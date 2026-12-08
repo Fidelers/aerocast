@@ -28,7 +28,7 @@ export function useAirGrid(options = {}) {
     const [gridError, setGridError] = useState(null);
 
     
-    const lruGridCacheRef = useRef(new Map());
+    const [lruGridCache] = useState(() => new Map());
     const abortControllerRef = useRef(null);
     const mountedRef = useRef(true);
 
@@ -70,12 +70,12 @@ export function useAirGrid(options = {}) {
     }, [autoLoadMacro, loadMacroGrid]);
 
     const clearExpiredLRU = useCallback(() => {
-        const cache = lruGridCacheRef.current;
+        const cache = lruGridCache;
         while (cache.size > LRU_MAX_SIZE) {
             const oldestKey = cache.keys().next().value;
             cache.delete(oldestKey);
         }
-    }, []);
+    }, [lruGridCache]);
 
     const loadMicroGrid = useCallback(async (lat, lon) => {
         let cacheKey;
@@ -87,7 +87,7 @@ export function useAirGrid(options = {}) {
             return;
         }
 
-        const cache = lruGridCacheRef.current;
+        const cache = lruGridCache;
 
         if (cache.has(cacheKey)) {
             const cachedData = cache.get(cacheKey);
@@ -152,13 +152,13 @@ export function useAirGrid(options = {}) {
                 setGridError(err.message);
             }
         }
-    }, [baseUrl, clearExpiredLRU]);
+    }, [baseUrl, clearExpiredLRU, lruGridCache]);
 
 
     return {
         macroGrid,
         microGrid,
-        lruGridCache: lruGridCacheRef.current,
+        lruGridCache,
         isLoadingGrid,
         gridError,
         loadMacroGrid,

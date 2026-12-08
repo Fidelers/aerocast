@@ -1234,7 +1234,7 @@ describe('AiChatModalCoverage', () => {
       json: async () => ({ error: 'Сбой модели Whisper' }),
     });
 
-    const { rerender } = render(
+    render(
       <AiChatModal
         isOpen={true}
         onClose={vi.fn()}
@@ -1777,7 +1777,7 @@ describe('AiChatModalCoverage', () => {
 
   it('покрывает кнопку настроек и рендеринг эмоций в embedded режиме', async () => {
     const handleOpenSettings = vi.fn();
-    const { container, rerender } = render(
+    render(
       <AiChatModal
         isOpen={true}
         embedded={true}
@@ -1894,7 +1894,7 @@ describe('AiChatModalCoverage', () => {
       configurable: true,
     });
 
-    const { rerender } = render(
+    render(
       <AiChatModal
         isOpen={true}
         onClose={vi.fn()}
@@ -2784,7 +2784,7 @@ describe('AiChatModalCoverage', () => {
       return Promise.resolve({ ok: true, json: async () => ({}) });
     });
 
-    const { rerender } = render(
+    render(
       <AiChatModal
         isOpen={true}
         onClose={vi.fn()}

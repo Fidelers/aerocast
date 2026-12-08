@@ -1,10 +1,10 @@
 // frontend/tests/colorblindTypes.test.jsx
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
-import SettingsModal, { COLORBLIND_TYPES, COLORBLIND_PALETTES } from '../src/components/SettingsModal';
-import { getAqiInfo, COLORBLIND_PALETTES as AQI_COLORBLIND_PALETTES } from '../src/types';
-import { getPollutantAssessment, POLLUTANT_COLORBLIND_PALETTES } from '../src/utils/pollutantsInfo';
-import { interpolateAqiColor, renderFieldToBuffer, COLORBLIND_COLOR_STOPS_MAP, DEFAULT_ALPHA } from '../src/utils/canvasFieldRenderer';
+import SettingsModal from '../src/components/SettingsModal';
+import { getAqiInfo } from '../src/types';
+import { getPollutantAssessment } from '../src/utils/pollutantsInfo';
+import { interpolateAqiColor, renderFieldToBuffer, DEFAULT_ALPHA } from '../src/utils/canvasFieldRenderer';
 
 describe('Комплексные тесты 4 видов дальтонизма (Окабе, Дейтеранопия, Протанопия, Тританопия)', () => {
     beforeEach(() => {

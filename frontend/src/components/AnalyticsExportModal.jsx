@@ -1,5 +1,6 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { useState, useMemo, useEffect, useRef } from 'react';
 import DynamicsChart from './DynamicsChart';
+import useFocusTrap from '../hooks/useFocusTrap';
 import {
   AVAILABLE_METRICS,
   buildExportDataset,
@@ -88,7 +89,6 @@ export default function AnalyticsExportModal({
   customRange = null,
   activeMetricKey = 'aqi',
   stepHours = 1,
-  rangePreset = 'day',
   selectedDateStr = '',
   locationName = 'Новокузнецк, Россия',
   coords = null,
@@ -109,9 +109,12 @@ export default function AnalyticsExportModal({
   const [isExporting, setIsExporting] = useState(false);
   const [errorMessage, setErrorMessage] = useState(null);
 
+  const modalRef = useRef(null);
   const copyTimerRef = useRef(null);
   const errorTimerRef = useRef(null);
   const pngPreviewContainerRef = useRef(null);
+
+  useFocusTrap(modalRef, isOpen);
 
   useEffect(() => {
     if (isOpen) {
@@ -385,6 +388,8 @@ export default function AnalyticsExportModal({
       onClick={onClose}
     >
       <div
+        ref={modalRef}
+        tabIndex={-1}
         className="export-modal-content"
         role="dialog"
         aria-modal="true"

@@ -159,7 +159,7 @@ export default function RightAirPanel({
     didDragRef.current = true;
     const panel = panelRef.current;
 
-    let translateY = 0;
+    let translateY;
     if (deltaY > 0) {
       translateY = deltaY;
     } else {
@@ -263,7 +263,7 @@ export default function RightAirPanel({
     }
 
     if (e.target && typeof e.target.setPointerCapture === 'function') {
-      try { e.target.setPointerCapture(e.pointerId); } catch {}
+      try { e.target.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     }
     startDrag(e.clientX, e.clientY, e.target, e.pointerType);
   };
@@ -277,7 +277,7 @@ export default function RightAirPanel({
   const onPointerUp = (e) => {
     if (isTouchActiveRef.current) return;
     if (e.target && typeof e.target.releasePointerCapture === 'function') {
-      try { e.target.releasePointerCapture(e.pointerId); } catch {}
+      try { e.target.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
     }
     endDrag();
   };
@@ -285,7 +285,7 @@ export default function RightAirPanel({
   const onPointerCancel = (e) => {
     if (isTouchActiveRef.current) return;
     if (e.target && typeof e.target.releasePointerCapture === 'function') {
-      try { e.target.releasePointerCapture(e.pointerId); } catch {}
+      try { e.target.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
     }
     endDrag();
   };

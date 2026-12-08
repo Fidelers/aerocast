@@ -538,7 +538,7 @@ describe('PollutionDynamicsModal component (поверхностное окно 
 
     it('25. При выборе побочного графика (карточки загрязнителя) активная точка времени НЕ перемещается в место клика', () => {
         const handleSelectTime = vi.fn();
-        const { container } = render(
+        render(
             <PollutionDynamicsModal
                 isOpen={true}
                 onClose={vi.fn()}

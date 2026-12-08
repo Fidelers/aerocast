@@ -142,7 +142,7 @@ function Sidebar({
         } else if (typeof targetCard.scrollIntoView === 'function') {
           try {
             targetCard.scrollIntoView({ inline: 'center', block: 'nearest' });
-          } catch {}
+          } catch { /* ignore */ }
         }
         hasInitialScrolledRef.current = true;
       }
@@ -158,7 +158,7 @@ function Sidebar({
     if (e?.currentTarget && typeof e.currentTarget.scrollIntoView === 'function') {
       try {
         e.currentTarget.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
-      } catch {}
+      } catch { /* ignore */ }
     }
 
     const clickedDay = days.find((d) => d.dateStr === dateStr);
@@ -236,7 +236,7 @@ function Sidebar({
           };
         }
       }
-    } catch {}
+    } catch { /* ignore */ }
 
     try {
       const res = await fetch('https://ipwho.is/');
@@ -250,7 +250,7 @@ function Sidebar({
           };
         }
       }
-    } catch {}
+    } catch { /* ignore */ }
 
     return null;
   };
@@ -376,7 +376,7 @@ function Sidebar({
         backdrop.style.transition = '';
       }
     }
-  }, [isOpen, isAiChatOpen]);
+  }, [isOpen]);
 
   useEffect(() => {
     if (isAiChatOpen && sidebarRef.current) {
@@ -443,7 +443,7 @@ function Sidebar({
       didDragRef.current = true;
       const sidebar = sidebarRef.current;
 
-      let translateX = 0;
+      let translateX;
       if (deltaX <= 0) {
         translateX = deltaX;
       } else {
@@ -460,7 +460,7 @@ function Sidebar({
         backdrop.style.opacity = String(progress);
       }
     }
-  }, [isOpen, isAiChatOpen]);
+  }, [isOpen]);
 
   const endDrag = useCallback(() => {
     if (!isDraggingRef.current) {
@@ -562,7 +562,7 @@ function Sidebar({
     }
 
     if (e.target && typeof e.target.setPointerCapture === 'function') {
-      try { e.target.setPointerCapture(e.pointerId); } catch {}
+      try { e.target.setPointerCapture(e.pointerId); } catch { /* ignore */ }
     }
     startDrag(e.clientX, e.clientY, e.target, e.pointerType);
   };
@@ -576,7 +576,7 @@ function Sidebar({
   const onPointerUp = (e) => {
     if (isTouchActiveRef.current) return;
     if (e.target && typeof e.target.releasePointerCapture === 'function') {
-      try { e.target.releasePointerCapture(e.pointerId); } catch {}
+      try { e.target.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
     }
     endDrag();
   };
@@ -584,7 +584,7 @@ function Sidebar({
   const onPointerCancel = (e) => {
     if (isTouchActiveRef.current) return;
     if (e.target && typeof e.target.releasePointerCapture === 'function') {
-      try { e.target.releasePointerCapture(e.pointerId); } catch {}
+      try { e.target.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
     }
     endDrag();
   };

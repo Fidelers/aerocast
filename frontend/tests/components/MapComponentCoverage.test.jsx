@@ -1338,7 +1338,7 @@ describe('MapComponentCoverage – граничные случаи и полно
             );
             const m3 = mockInstances[mockInstances.length - 1];
             m3.getSource = undefined;
-            canvasRenderer.renderFieldToCanvas.mockImplementation((canvas, pts, bbox, opts) => ({
+            canvasRenderer.renderFieldToCanvas.mockImplementation(() => ({
                 toDataUrl: () => 'data:image/png;base64,x',
                 hasPollution: true,
                 grid: { data: ['bad', 120, 50] }
@@ -1356,7 +1356,7 @@ describe('MapComponentCoverage – граничные случаи и полно
             // 6. existingSource без updateImage и без removeLayer, а также getLayer() === null и getZoom === undefined / zoom <= 8.5
             createdSources.clear();
             createdLayers.clear();
-            canvasRenderer.renderFieldToCanvas.mockImplementation((canvas, pts, bbox, opts) => ({
+            canvasRenderer.renderFieldToCanvas.mockImplementation((_canvas, _pts, _bbox, opts) => ({
                 toDataUrl: () => (opts?.onlyPollution ? null : 'data:image/png;base64,x'),
                 hasPollution: !opts?.onlyPollution,
                 grid: [50]

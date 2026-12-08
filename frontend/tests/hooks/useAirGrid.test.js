@@ -313,7 +313,7 @@ describe('Hook: useAirGrid (Управление жизненным циклом
     describe('9. Размонтирование во время активного запроса', () => {
         it('прерывает запрос через AbortController при размонтировании', async () => {
             let resolveFn;
-            globalThis.fetch.mockImplementationOnce((url, opts) => {
+            globalThis.fetch.mockImplementationOnce(() => {
                 return new Promise((resolve) => {
                     resolveFn = () => resolve({ ok: true, json: async () => mockMicroData });
                 });

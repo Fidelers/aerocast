@@ -600,7 +600,7 @@ export function computeAllDaysSummary(hourly, referenceDate = new Date()) {
 
     const getFullLabel = (dateStr, hour, kind) => {
         const parts = dateStr.split('-');
-        let kindNote = '';
+        let kindNote;
         if (kind === 'past') kindNote = ' (архив)';
         else if (kind === 'today') kindNote = ' (сегодня)';
         else kindNote = ' (прогноз)';

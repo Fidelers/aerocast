@@ -28,6 +28,10 @@ export default function AyaMascot({
   }, [emotion]);
 
   const currentMotionEmotionRef = useRef('idle');
+  const activeEmotionRef = useRef(activeEmotion);
+  useEffect(() => {
+    activeEmotionRef.current = activeEmotion;
+  }, [activeEmotion]);
 
   const playEmotion = useCallback(async (emotionName) => {
     currentMotionEmotionRef.current = emotionName;
@@ -118,7 +122,7 @@ export default function AyaMascot({
         app.stage.addChild(model);
         modelRef.current = model;
 
-        playEmotion(activeEmotion);
+        playEmotion(activeEmotionRef.current);
       } catch (err) {
         console.error('Ошибка загрузки Live2D модели Аи:', err);
       }
@@ -134,7 +138,7 @@ export default function AyaMascot({
         modelRef.current = null;
       }
     };
-  }, [size]);
+  }, [size, playEmotion]);
 
   useEffect(() => {
     if (modelRef.current) {

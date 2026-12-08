@@ -66,7 +66,7 @@ export function buildExportDataset({
   activeMetricKey = 'aqi',
   selectedMetricKeys = ['aqi', 'pm2_5', 'pm10', 'nitrogen_dioxide', 'sulphur_dioxide', 'ozone', 'carbon_monoxide'],
 }) {
-  let records = [];
+  let records;
 
   switch (scope) {
     case 'selection_only': {
@@ -415,6 +415,7 @@ export async function copyTextToClipboard(text) {
       return true;
     }
   } catch {
+    /* ignore clipboard API failure */
   }
 
   try {

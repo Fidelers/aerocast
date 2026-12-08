@@ -624,5 +624,52 @@ describe('CitySearch component', () => {
         expect(screen.getByText('Казань')).toBeDefined();
         expect(screen.getByText('Уфа')).toBeDefined();
     });
+
+    it('27. Навигация ArrowDown/ArrowUp и выбор подсказки по Enter', async () => {
+        const handleLocationSelect = vi.fn();
+        global.fetch.mockResolvedValue({
+            ok: true,
+            json: async () => mockGeocodingResults
+        });
+
+        render(<CitySearch onLocationSelect={handleLocationSelect} />);
+        const input = screen.getByPlaceholderText('Город');
+
+        fireEvent.change(input, { target: { value: 'Москва' } });
+        await act(async () => {
+            await vi.advanceTimersByTimeAsync(500);
+        });
+
+        const items = screen.getAllByTestId('city-search-item');
+        expect(items).toHaveLength(2);
+
+        // ArrowDown -> первый пункт
+        fireEvent.keyDown(input, { key: 'ArrowDown' });
+        expect(items[0].getAttribute('aria-selected')).toBe('true');
+        expect(items[1].getAttribute('aria-selected')).toBe('false');
+
+        // ArrowDown -> второй пункт
+        fireEvent.keyDown(input, { key: 'ArrowDown' });
+        expect(items[1].getAttribute('aria-selected')).toBe('true');
+
+        // ArrowDown на последнем пункте -> зацикливается на первый
+        fireEvent.keyDown(input, { key: 'ArrowDown' });
+        expect(items[0].getAttribute('aria-selected')).toBe('true');
+
+        // ArrowUp на первом -> возвращается на последний
+        fireEvent.keyDown(input, { key: 'ArrowUp' });
+        expect(items[1].getAttribute('aria-selected')).toBe('true');
+
+        // Enter выбирает подсвеченный второй город
+        fireEvent.keyDown(input, { key: 'Enter' });
+        expect(handleLocationSelect).toHaveBeenCalledWith(
+            expect.objectContaining({
+                lat: 55.6033,
+                lon: 37.3556,
+                name: 'Московский'
+            })
+        );
+        expect(screen.queryByTestId('city-search-dropdown')).toBeNull();
+    });
 });
 

@@ -261,7 +261,7 @@ describe('idwInterpolator (Математическая модель IDW)', () =
             const height = 50;
 
             // Сетка с decayRadius = 0.30 (~33 км) и фоновым значением 20
-            const grid = interpolateGrid([city], width, height, bbox, {
+            interpolateGrid([city], width, height, bbox, {
                 decayRadius: 0.30,
                 bgVal: 20
             });

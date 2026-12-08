@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { useState, useRef, useEffect, useCallback } from 'react';
 import { getAqiInfo, COLORBLIND_PALETTES } from '../types';
 
 const TIME_LABELS = ['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00', '23:00'];
@@ -195,7 +195,7 @@ export default function DynamicsChart({
               svgX = transformed.x;
             }
           }
-        } catch {}
+        } catch { /* ignore SVG CTM failure */ }
       }
 
       if (svgX === null) {

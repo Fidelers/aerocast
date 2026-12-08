@@ -414,7 +414,8 @@ h2 {
 }
 
 .city-search__item-btn:hover,
-.city-search__item-btn:focus-visible {
+.city-search__item-btn:focus-visible,
+.city-search__item-btn--active {
   background-color: var(--primary-subtle);
   outline: none;
 }

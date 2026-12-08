@@ -1,6 +1,7 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import DynamicsChart from './DynamicsChart';
 import AnalyticsExportModal from './AnalyticsExportModal';
+import useFocusTrap from '../hooks/useFocusTrap';
 import { parseIsoTimeString } from '../utils/timeUtils';
 import '../styles/PollutionDynamicsModal.css';
 
@@ -103,8 +104,12 @@ export default function PollutionDynamicsModal({
   const [customRange, setCustomRange] = useState(null);
 
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
+  const modalRef = useRef(null);
   const scrollAreaRef = useRef(null);
   const mainChartContainerRef = useRef(null);
+
+  const hasValidAirData = Boolean(isOpen && airData?.hourly && Array.isArray(airData.hourly.time) && airData.hourly.time.length > 0);
+  useFocusTrap(modalRef, hasValidAirData);
 
   const handlePollutantClick = (pollutantKey) => {
     setActiveMetricKey(pollutantKey);
@@ -182,7 +187,7 @@ export default function PollutionDynamicsModal({
     buildHourRecord(t, idx, airData.hourly, idx === safeIdx, idx % 24)
   );
 
-  let visibleSlice = [];
+  let visibleSlice;
 
   if (customRange) {
     const startG = Math.max(0, Math.min(allRecords.length - 1, customRange.startGlobal));
@@ -293,6 +298,8 @@ export default function PollutionDynamicsModal({
       data-testid="dynamics-modal-overlay"
     >
       <div
+        ref={modalRef}
+        tabIndex={-1}
         className="dynamics-modal-content"
         role="dialog"
         aria-modal="true"

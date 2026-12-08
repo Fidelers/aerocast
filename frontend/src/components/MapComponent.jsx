@@ -186,16 +186,23 @@ export default function MapComponent({
         });
     }, [viewMode]);
 
+    const initialMapInitRef = useRef({
+        lat,
+        lon,
+        activeBaseLayer,
+    });
+
     useEffect(() => {
+        const init = initialMapInitRef.current;
         map.current = new maplibregl.Map({
             container: mapContainer.current,
             style: osmStyle,
             center: [
-                lon != null && !Number.isNaN(Number(lon)) ? Number(lon) : 87.1467,
-                lat != null && !Number.isNaN(Number(lat)) ? Number(lat) : 53.7596
+                init.lon != null && !Number.isNaN(Number(init.lon)) ? Number(init.lon) : 87.1467,
+                init.lat != null && !Number.isNaN(Number(init.lat)) ? Number(init.lat) : 53.7596
             ],
             zoom: 11,
-            maxZoom: activeBaseLayer === 'satellite' ? SATELLITE_MAX_ZOOM : OSM_MAX_ZOOM,
+            maxZoom: init.activeBaseLayer === 'satellite' ? SATELLITE_MAX_ZOOM : OSM_MAX_ZOOM,
             attributionControl: false,
         });
 
@@ -1008,6 +1015,7 @@ export default function MapComponent({
                 try {
                     mapInstance.moveLayer(MACRO_LAYER_ID, MICRO_LAYER_ID);
                 } catch {
+                    /* ignore */
                 }
             }
         };
