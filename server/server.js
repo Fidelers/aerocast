@@ -25,7 +25,7 @@ if (process.env.TRUST_PROXY) {
 }
 
 app.disable('x-powered-by');
-app.use(helmet());
+app.use(helmet({ contentSecurityPolicy: false, referrerPolicy: { policy: 'strict-origin-when-cross-origin' } }));
 
 const rawOrigins = [
     process.env.FRONTEND_URL,
@@ -74,6 +74,22 @@ app.use('/api/ai', aiLimiter, aiModule.routes);
 
 app.get('/ping', (req, res) => {
     res.json({ message: 'Бэкенд на связи!' });
+});
+
+//Раздача фронта как статики
+const path = require('path');
+const fs = require('fs');
+const distPath = path.join(__dirname, '..', 'frontend', 'dist');
+app.use(express.static(distPath));
+
+// SPA fallback (Express 5): все не-API GET-маршруты отдают index.html
+app.get('/{*splat}', (req, res) => {
+    const indexFile = path.join(distPath, 'index.html');
+    if (fs.existsSync(indexFile)) {
+        res.sendFile(indexFile);
+    } else {
+        res.status(503).json({ error: 'Frontend not built: frontend/dist missing' });
+    }
 });
 
 app.use((req, res) => {
