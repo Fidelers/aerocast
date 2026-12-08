@@ -79,7 +79,7 @@ app.get('/ping', (req, res) => {
 //Раздача фронта как статики
 const path = require('path');
 const fs = require('fs');
-const distPath = path.join(__dirname, '..', 'frontend', 'dist');
+const distPath = path.join(__dirname, '..', 'app', 'dist');
 app.use(express.static(distPath));
 
 // SPA fallback (Express 5): все не-API GET-маршруты отдают index.html
