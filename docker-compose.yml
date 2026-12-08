@@ -16,6 +16,7 @@ services:
       - JEV_BASE_URL=http://jev-service:8001
       - DB_PATH=/app/data/cache.db
       - API_TIMEOUT_MS=5000
+      - FRONTEND_URL=http://2.27.2.124
     volumes:
       - ./server/data:/app/data
       - ./server/ai:/app/ai
