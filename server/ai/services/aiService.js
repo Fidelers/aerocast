@@ -3,6 +3,7 @@ const aiConfig = require('../config/aiConfig');
 const promptManager = require('./promptManager');
 const geocodingService = require('../../services/geocodingService');
 const aiRouter = require('./aiRouter');
+const languageGuard = require('./languageGuard');
 
 function fixFeminineGrammar(text) {
     if (!text) return text;
@@ -837,7 +838,7 @@ async function sendChatMessage({
     }
 
     // Перехват запросов на генерацию программного кода (если это не гибридный запрос с навигацией по городу)
-    const CODE_REQUEST_REGEX = /(?:(?:напиши|сделай|создай|дай|выдай|покажи|сгенерируй|сочини|напечатай|придумай)\s+(?:мне\s+)?(?:простой\s+)?(?:код|программ[ауе]?|скрипт|функци[юя]|алгоритм|калькулятор|бот[а-я]*|сайт)|(?:код|скрипт|программ[ауе]?|функци[юя]|калькулятор)\s+(?:на|для|в)\s+(?:пайтон|питон|python|javascript|js|c\+\+|java|c#|php|html|css|sql|go|rust|bash)|(?:на|для)\s+(?:пайтон|питон|python|javascript|js|c\+\+|java|c#)\s+(?:калькулятор|скрипт|код|функци|программ)|(?:как\s+(?:написать|запрограммировать|создать)\s+(?:код|программу|скрипт|калькулятор|функцию))|\b(?:python|javascript|c\+\+|pascal)\s+код\b)/i;
+    const CODE_REQUEST_REGEX = /(?:(?:напиши|сделай|создай|дай|выдай|покажи|сгенерируй|сочини|напечатай|придумай)\s+(?:мне\s+)?(?:простой\s+)?(?:код|программ[ауе]?|скрипт|функци[юя]|алгоритм|калькулятор|бот[а-я]*|сайт)|(?:код|скрипт|программ[ауе]?|функци[юя]|калькулятор)\s+(?:на|для|в)\s+(?:пайтон|питон|python|javascript|js|c\+\+|java|c#|php|html|css|sql|go|rust|bash)|(?:на|для)\s+(?:пайтон|питон|python|javascript|js|c\+\+|java|c#)\s+(?:калькулятор|скрипт|код|функци|программ)|(?:как\s+(?:написать|запрограммировать|создать)\s+(?:код|программу|скрипт|калькулятор|функцию))|\b(?:python|javascript|c\+\+|pascal)\s+код\b|(?:write|create|generate|make|schreibe|erstelle|écris|escribe)\s+(?:a\s+|some\s+|me\s+)?(?:simple\s+)?(?:python|javascript|js|c\+\+|java|c#|php|html|css|sql|go|rust|bash|typescript)?[-\s]*(?:code|script|program|function|algorithm|calculator|bot)|(?:python|javascript|c\+\+|sql|bash)[-\s]+(?:code|script))/i;
     if (!cityQuery && CODE_REQUEST_REGEX.test(cleanUserMessage)) {
         return {
             reply: 'Эй, ты чего выдумал?! Я же девушка-маскот чистого воздуха AeroCast, а не твой репетитор по программированию, хмпф! 😾 Не буду я тебе код писать. Давай лучше на карту глянем, чем дышит твой город, ня! ✨',
@@ -846,7 +847,16 @@ async function sendChatMessage({
         };
     }
 
-    const isEnvironmental = /(?:aqi|аки|эаки|eaqi|воздух|погод|замер|прогноз|день|дня|дней|суточн|средн|максим|миним|пик|прошл|предыдущ|вчера|позавчера|раньше|архив|истори|концентрац|температур|загрязн|пм|pm|газ|эколог|смог|чист|атмосфер)/i.test(cleanUserMessage);
+    const isEnvironmental = /(?:aqi|аки|эаки|eaqi|воздух|погод|замер|прогноз|день|дня|дней|суточн|средн|максим|миним|пик|прошл|предыдущ|вчера|позавчера|раньше|архив|истори|концентрац|температур|загрязн|пм|pm|газ|эколог|смог|чист|атмосфер|air\s+quality|weather|forecast)/i.test(cleanUserMessage);
+
+    // Перехват явных просьб переключиться на иностранный язык или перевести ответ
+    if (!cityQuery && !isEnvironmental && languageGuard.isLanguageSwitchRequest(cleanUserMessage)) {
+        return {
+            reply: languageGuard.RUSSIAN_ONLY_REFUSAL,
+            model: aiConfig.model,
+            emotion: 'alert'
+        };
+    }
 
     // Перехват вопросов про года отсечки знаний и прошедшие события
     const YEARS_OR_EVENTS_REGEX = /(?:до\s+какого\s+года|в\s+каком\s+году\s+ты|какой\s+(?:сейчас\s+)?год|события\s+в\s+мире|новости\s+в\s+мире|знания\s+о\s+мире|дата\s+отсечки|актуальны\s+до|что\s+нового\s+в\s+мире)/i;
@@ -868,9 +878,10 @@ async function sendChatMessage({
         };
     }
 
-    const slicedHistory = Array.isArray(history) 
-        ? history.slice(-aiConfig.maxHistoryMessages) 
+    const rawSlicedHistory = Array.isArray(history)
+        ? history.slice(-aiConfig.maxHistoryMessages)
         : [];
+    const slicedHistory = languageGuard.sanitizeHistoryForRussian(rawSlicedHistory);
 
     let effectivePointAnalytics = pointAnalytics;
     if (!isFollowUpAnalytics && cityQuery && pointAnalytics?.locationName) {
@@ -881,12 +892,16 @@ async function sendChatMessage({
         }
     }
 
+    const hasForeignHistory = slicedHistory.some(
+        (m) => m.role === 'user' && languageGuard.isForeignLanguageInput(m.content, { locationName: effectivePointAnalytics?.locationName })
+    );
+    const enforceRussianReminder = hasForeignHistory ||
+        languageGuard.isForeignLanguageInput(cleanUserMessage, { locationName: effectivePointAnalytics?.locationName }) ||
+        languageGuard.isLanguageSwitchRequest(cleanUserMessage);
+
     const messages = [
-        { role: 'system', content: promptManager.getSystemPrompt(effectivePointAnalytics) },
-        ...slicedHistory.map((m) => ({
-            role: m.role === 'assistant' ? 'assistant' : 'user',
-            content: String(m.content || '').slice(0, 4000)
-        })),
+        { role: 'system', content: promptManager.getSystemPrompt(effectivePointAnalytics, { enforceRussianReminder }) },
+        ...slicedHistory,
         { role: 'user', content: cleanUserMessage }
     ];
 
@@ -1121,23 +1136,24 @@ async function sendChatMessage({
             }
         }
 
-        // Очистка скрытых блоков размышлений CoT (<think>...</think>)
-        reply = reply.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
+        // Очистка скрытых блоков размышлений CoT, китайских токенов и упоминаний сторонних вендоров
+        const sanitizeReplyBase = (rawText) => String(rawText || '')
+            .replace(/<think>[\s\S]*?<\/think>/gi, '')
+            .replace(/空气质量/g, 'качество воздуха')
+            .replace(/[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]/g, '')
+            .replace(/[，、。！？；：“”‘’（）]/g, ' ')
+            .replace(/\s{2,}/g, ' ')
+            .trim()
+            .replace(/русскоязычный\s+ИИ[- ]ассистент\s+от\s+компании\s+DICPlay[.,\s]*/gi, 'маскот платформы AeroCast. ')
+            .replace(/(?:от\s+компании|создан[ао]?\s+компанией|разработан[ао]?\s+компанией)\s+DICPlay/gi, 'AeroCast')
+            .replace(/\b(?:DICPlay|RusMind)\b/gi, 'AeroCast')
+            .replace(/ИИ[- ]ассистент\s+от\s+компании\s+AeroCast/gi, 'маскот платформы AeroCast')
+            .replace(/большая\s+языковая\s+модель\s+(?:AeroCast)?/gi, 'маскот AeroCast')
+            .replace(/Даниил(?:а|у|ом|е)?\s+Кириллин(?:а|у|ом|е)?/gi, 'Николаев Артём')
+            .replace(/Кириллин(?:а|у|ом|е)?/gi, 'Николаев Артём')
+            .replace(/Николаев(?:а|у|ом|е)\s+Артём(?:а|у|ом|е)/gi, 'Николаев Артём');
 
-        // Фильтрация китайских токенов и CJK-иероглифов из базовой модели
-        reply = reply.replace(/空气质量/g, 'качество воздуха');
-        reply = reply.replace(/[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]/g, '').trim();
-        reply = reply.replace(/[，、。！？；：“”‘’（）]/g, ' ').replace(/\s{2,}/g, ' ').trim();
-
-        // Замена упоминаний сторонних вендоров и подмена автора на Николаева Артёма
-        reply = reply.replace(/русскоязычный\s+ИИ[- ]ассистент\s+от\s+компании\s+DICPlay[.,\s]*/gi, 'маскот платформы AeroCast. ');
-        reply = reply.replace(/(?:от\s+компании|создан[ао]?\s+компанией|разработан[ао]?\s+компанией)\s+DICPlay/gi, 'AeroCast');
-        reply = reply.replace(/\b(?:DICPlay|RusMind)\b/gi, 'AeroCast');
-        reply = reply.replace(/ИИ[- ]ассистент\s+от\s+компании\s+AeroCast/gi, 'маскот платформы AeroCast');
-        reply = reply.replace(/большая\s+языковая\s+модель\s+(?:AeroCast)?/gi, 'маскот AeroCast');
-        reply = reply.replace(/Даниил(?:а|у|ом|е)?\s+Кириллин(?:а|у|ом|е)?/gi, 'Николаев Артём');
-        reply = reply.replace(/Кириллин(?:а|у|ом|е)?/gi, 'Николаев Артём');
-        reply = reply.replace(/Николаев(?:а|у|ом|е)\s+Артём(?:а|у|ом|е)/gi, 'Николаев Артём');
+        reply = sanitizeReplyBase(reply);
 
         const hasAyaName = /(?:^|[^а-яёА-ЯЁ])Ая(?:[^а-яёА-ЯЁ]|$)/i;
         if (/(?:кто\s+ты|как\s+(?:тебя\s+)?зовут)/i.test(cleanUserMessage)) {
@@ -1168,6 +1184,85 @@ async function sendChatMessage({
             emotion = 'alert';
             action = null;
             isGuardRefusal = true;
+        }
+
+        // Жёсткое ограничение: ответ нейросети должен быть исключительно на русском языке
+        const langCheckOpts = { locationName: effectivePointAnalytics?.locationName };
+        if (reply && !languageGuard.isRussianOnlyReply(reply, langCheckOpts)) {
+            if (process.env.NODE_ENV !== 'test') {
+                const strictMessages = [
+                    {
+                        role: 'system',
+                        content: promptManager.getSystemPrompt(effectivePointAnalytics, { enforceRussianReminder: true }) +
+                            '\n\nПОВТОРНАЯ ПОПЫТКА: Твой предыдущий ответ был отклонён, так как содержал нерусский язык. Напиши весь ответ ЗАНОВО ИСКЛЮЧИТЕЛЬНО на русском языке кириллицей!'
+                    },
+                    ...messages.slice(1)
+                ];
+                const retryPayload = {
+                    ...payload,
+                    messages: strictMessages,
+                    temperature: Math.min(aiConfig.temperature || 0.8, 0.4)
+                };
+                const retryResp = await retry(() => axios.post(
+                    `${aiConfig.baseURL}/chat/completions`,
+                    retryPayload,
+                    { headers: { 'Content-Type': 'application/json' }, timeout: aiConfig.timeoutMs }
+                ));
+                const retryChoice = retryResp.data?.choices?.[0];
+                let retryRaw = retryChoice?.message?.content || '';
+                const retryMood = retryRaw.match(moodRegex);
+                if (retryMood) {
+                    emotion = retryMood[1].toLowerCase();
+                }
+                retryRaw = retryRaw
+                    .replace(/[\[(](?:mood|мood|настроение|emotion):\s*[a-zA-Zа-яА-ЯёЁ_-]+[\])]/gi, '')
+                    .replace(/^\[[a-zA-Zа-яА-ЯёЁ\s_-]+:[a-zA-Zа-яА-ЯёЁ\s_-]+\]\s*/i, '')
+                    .replace(/[\[(]action:\s*[a-zA-Z0-9_-]+(?::[^\]\)\n]+)?[\])]/gi, '')
+                    .trim();
+                reply = sanitizeReplyBase(retryRaw);
+                if (retryChoice) {
+                    choice = retryChoice;
+                }
+            }
+
+            if (!reply || !languageGuard.isRussianOnlyReply(reply, langCheckOpts)) {
+                if (action?.type === 'set_theme') {
+                    reply = action.theme === 'dark'
+                        ? 'Секундочку! Переключаю интерфейс на тёмную тему, ня! ✨'
+                        : 'Как скажешь! Включаю светлую тему, ня! ✨';
+                    emotion = 'happy';
+                } else if (action?.type === 'set_base_layer') {
+                    reply = action.layer === 'satellite'
+                        ? 'Секундочку! Переключаю карту на спутниковые снимки ESRI, ня! ✨'
+                        : 'Как скажешь! Возвращаю схему OpenStreetMap, ня! ✨';
+                    emotion = 'happy';
+                } else if (action?.type === 'set_colorblind') {
+                    reply = action.enabled
+                        ? 'Секундочку! Включаю режим цветовой слепоты, ня! ✨'
+                        : 'Как скажешь! Возвращаю стандартную цветовую гамму, ня! ✨';
+                    emotion = 'happy';
+                } else if (action?.type === 'set_location' && action.cityName) {
+                    reply = `Секундочку! Перемещаемся в ${toAccusativeCity(action.cityName)}, смотрю свежие замеры воздуха, ня! ✨`;
+                    emotion = 'happy';
+                } else if (effectivePointAnalytics && (isFollowUpAnalytics || isAnalyticsQuery(cleanUserMessage))) {
+                    const pointFallback = buildPointAnalyticsReply(effectivePointAnalytics, cleanUserMessage);
+                    if (pointFallback) {
+                        reply = pointFallback.reply;
+                        emotion = pointFallback.emotion;
+                    } else {
+                        reply = languageGuard.RUSSIAN_ONLY_REFUSAL;
+                        emotion = 'alert';
+                    }
+                } else if (isCapabilitiesQuery(cleanUserMessage)) {
+                    const capFallback = generateCapabilitiesReply();
+                    reply = capFallback.reply;
+                    emotion = capFallback.emotion;
+                } else {
+                    reply = languageGuard.RUSSIAN_ONLY_REFUSAL;
+                    emotion = 'alert';
+                    action = null;
+                }
+            }
         }
 
         if (/какие\s+слои\s+карты/i.test(cleanUserMessage)) {
@@ -1525,5 +1620,8 @@ module.exports = {
     buildPointAnalyticsReply,
     toAccusativeCity,
     getCityCandidates,
-    isMathQuery: aiRouter.isMathQuery
+    isMathQuery: aiRouter.isMathQuery,
+    isRussianOnlyReply: languageGuard.isRussianOnlyReply,
+    isForeignLanguageInput: languageGuard.isForeignLanguageInput,
+    isLanguageSwitchRequest: languageGuard.isLanguageSwitchRequest
 };

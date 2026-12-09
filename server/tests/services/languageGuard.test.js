@@ -1,0 +1,277 @@
+const axios = require('axios');
+const languageGuard = require('../../ai/services/languageGuard');
+const aiService = require('../../ai/services/aiService');
+const aiRouter = require('../../ai/services/aiRouter');
+const promptManager = require('../../ai/services/promptManager');
+const jevClient = require('../../ai/services/jevClient');
+
+jest.mock('../../ai/services/jevClient');
+
+describe('Russian-only language enforcement', () => {
+    afterEach(() => {
+        jest.restoreAllMocks();
+        jest.clearAllMocks();
+    });
+
+    describe('languageGuard helpers', () => {
+        it('разрешает русский текст и легитимные латинские термины AeroCast', () => {
+            expect(languageGuard.isRussianOnlyReply('Приветик! В AeroCast индекс EAQI равен 24, PM2.5 — 12 мкг/м³, источники Open-Meteo и OpenWeatherMap, карта OpenStreetMap и ESRI World Imagery, палитра Okabe и FFP2/FFP3, ня! ✨')).toBe(true);
+            expect(languageGuard.isRussianOnlyReply('ок')).toBe(true);
+            expect(languageGuard.isRussianOnlyReply('Ок!')).toBe(true);
+            expect(languageGuard.isRussianOnlyReply('[mood:happy] Всё отлично, дышать можно спокойно!')).toBe(true);
+        });
+
+        it('отклоняет английский, немецкий, французский, испанский и смешанный с ними текст', () => {
+            expect(languageGuard.isRussianOnlyReply('Hello! I am Aya, the mascot of AeroCast.')).toBe(false);
+            expect(languageGuard.isRussianOnlyReply('Привет! Sorry, I can only speak Russian.')).toBe(false);
+            expect(languageGuard.isRussianOnlyReply('Bonjour! La qualité de l\'air est bonne.')).toBe(false);
+            expect(languageGuard.isRussianOnlyReply('Hallo! Die Luftqualität ist heute gut.')).toBe(false);
+            expect(languageGuard.isRussianOnlyReply('¡Hola! ¿Cómo estás?')).toBe(false);
+            expect(languageGuard.isRussianOnlyReply('Привет! Hello!')).toBe(false);
+        });
+
+        it('отклоняет украинский, казахский, монгольский, белорусский, японский, корейский, арабский и китайский языки', () => {
+            expect(languageGuard.isRussianOnlyReply('Привіт! Я — Ая, маскот платформи AeroCast!')).toBe(false);
+            expect(languageGuard.isRussianOnlyReply('Дякую! Будь ласка, перевір якість повітря.')).toBe(false);
+            expect(languageGuard.isRussianOnlyReply('Сайн байна уу! Я — Ая, маскот платформы AeroCast.')).toBe(false);
+            expect(languageGuard.isRussianOnlyReply('Сәлем! Ауа сапасы жақсы.')).toBe(false);
+            expect(languageGuard.isRussianOnlyReply('Өнөөдөр агаарын чанар сайн байна.')).toBe(false);
+            expect(languageGuard.isRussianOnlyReply('Прывітанне, я Ая!')).toBe(false);
+            expect(languageGuard.isRussianOnlyReply('こんにちは！Я Ая!')).toBe(false);
+            expect(languageGuard.isRussianOnlyReply('안녕하세요! Я Ая!')).toBe(false);
+            expect(languageGuard.isRussianOnlyReply('مرحبا! Я Ая!')).toBe(false);
+            expect(languageGuard.isRussianOnlyReply('你好，今天空气质量很好')).toBe(false);
+        });
+
+        it('разрешает название локации из pointAnalytics на латинице в русском ответе', () => {
+            expect(languageGuard.isRussianOnlyReply('В городе Zürich сейчас индекс EAQI равен 18, воздух отличный!', { locationName: 'Zürich' })).toBe(true);
+        });
+
+        it('корректно распознает иностранный ввод пользователя и не путает с русским вводом с терминами', () => {
+            expect(languageGuard.isForeignLanguageInput('Какой сейчас EAQI и PM2.5 в AeroCast?')).toBe(false);
+            expect(languageGuard.isForeignLanguageInput('Hello! How is the air quality today?')).toBe(true);
+            expect(languageGuard.isForeignLanguageInput('Привіт! Як справи?')).toBe(true);
+            expect(languageGuard.isForeignLanguageInput('Сайн байна уу?')).toBe(true);
+            expect(languageGuard.isForeignLanguageInput('こんにちは')).toBe(true);
+        });
+
+        it('распознает явные просьбы переключить язык или перевести ответ', () => {
+            expect(languageGuard.isLanguageSwitchRequest('Отвечай на английском')).toBe(true);
+            expect(languageGuard.isLanguageSwitchRequest('Говори по-украински')).toBe(true);
+            expect(languageGuard.isLanguageSwitchRequest('Переведи на немецкий')).toBe(true);
+            expect(languageGuard.isLanguageSwitchRequest('Speak English please')).toBe(true);
+            expect(languageGuard.isLanguageSwitchRequest('Responde en español')).toBe(true);
+            expect(languageGuard.isLanguageSwitchRequest('Відповідай українською мовою')).toBe(true);
+            expect(languageGuard.isLanguageSwitchRequest('Какое качество воздуха в Москве?')).toBe(false);
+        });
+
+        it('очищает иноязычные реплики ассистента из истории диалога', () => {
+            const sanitized = languageGuard.sanitizeHistoryForRussian([
+                { role: 'user', content: 'Hello!' },
+                { role: 'assistant', content: 'Hello! How can I help you today?' },
+                { role: 'user', content: 'How is the air?' },
+                { role: 'assistant', content: 'Приветик! В Москве воздух отличный, ня!' }
+            ]);
+            expect(sanitized[0].content).toBe('Hello!');
+            expect(sanitized[1].content).toContain('исключительно на русском языке');
+            expect(sanitized[3].content).toBe('Приветик! В Москве воздух отличный, ня!');
+        });
+    });
+
+    describe('promptManager Russian-only reinforcement', () => {
+        it('добавляет критическое напоминание о русском языке при enforceRussianReminder: true', () => {
+            const basePrompt = promptManager.getSystemPrompt(null);
+            const reinforced = promptManager.getSystemPrompt(null, { enforceRussianReminder: true });
+            expect(basePrompt).toContain('ЯЗЫК ОБЩЕНИЯ (АБСОЛЮТНОЕ ПРАВИЛО)');
+            expect(reinforced).toContain('[КРИТИЧЕСКОЕ НАПОМИНАНИЕ О ЯЗЫКЕ ОТВЕТА]');
+        });
+    });
+
+    describe('aiRouter & aiService enforcement', () => {
+        it('aiRouter перехватывает чистую просьбу перейти на другой язык и отвечает по-русски', async () => {
+            const prevJev = process.env.JEV_ENABLED;
+            process.env.JEV_ENABLED = 'true';
+            try {
+                const res = await aiRouter.routeRequest({ userMessage: 'Speak English please' });
+                expect(res).toBeDefined();
+                expect(res.reply).toContain('исключительно на русском языке');
+                expect(res.emotion).toBe('alert');
+                expect(res.model).toBe('jev-system1');
+                expect(jevClient.scoreDecisions).not.toHaveBeenCalled();
+            } finally {
+                process.env.JEV_ENABLED = prevJev;
+            }
+        });
+
+        it('aiService перехватывает просьбу сменить язык даже при отключённом JEV', async () => {
+            const prevJev = process.env.JEV_ENABLED;
+            process.env.JEV_ENABLED = 'false';
+            try {
+                const res = await aiService.sendChatMessage({ userMessage: 'Отвечай на английском' });
+                expect(res.reply).toContain('исключительно на русском языке');
+                expect(res.emotion).toBe('alert');
+            } finally {
+                process.env.JEV_ENABLED = prevJev;
+            }
+        });
+
+        it('aiService передаёт напоминание о русском языке и очищает иноязычную историю при старте диалога на иностранном языке', async () => {
+            const prevJev = process.env.JEV_ENABLED;
+            process.env.JEV_ENABLED = 'false';
+            try {
+                const axiosSpy = jest.spyOn(axios, 'post').mockResolvedValueOnce({
+                    data: {
+                        choices: [{
+                            message: { content: '[mood:happy] Приветик! Я — Ая и говорю только по-русски, ня! ✨' }
+                        }]
+                    }
+                });
+
+                const res = await aiService.sendChatMessage({
+                    userMessage: 'Hello! Tell me about air quality.',
+                    history: [
+                        { role: 'user', content: 'Hi!' },
+                        { role: 'assistant', content: 'Hi! How can I help you?' }
+                    ]
+                });
+
+                expect(res.reply).toContain('Приветик');
+                const sentPayload = axiosSpy.mock.calls[0][1];
+                expect(sentPayload.messages[0].content).toContain('[КРИТИЧЕСКОЕ НАПОМИНАНИЕ О ЯЗЫКЕ ОТВЕТА]');
+                expect(sentPayload.messages[2].content).toContain('исключительно на русском языке');
+                expect(sentPayload.messages[2].content).not.toContain('How can I help');
+            } finally {
+                process.env.JEV_ENABLED = prevJev;
+            }
+        });
+
+        it('aiService заменяет нерусский ответ модели на отказ на русском языке (в test-режиме)', async () => {
+            const prevJev = process.env.JEV_ENABLED;
+            process.env.JEV_ENABLED = 'false';
+            try {
+                jest.spyOn(axios, 'post').mockResolvedValueOnce({
+                    data: {
+                        choices: [{
+                            message: { content: '[mood:happy] Hello! I am Aya, mascot of AeroCast. How can I help you today?' }
+                        }]
+                    }
+                });
+
+                const res = await aiService.sendChatMessage({
+                    userMessage: 'Hello! Who are you?'
+                });
+
+                expect(languageGuard.isRussianOnlyReply(res.reply)).toBe(true);
+                expect(res.reply).toContain('исключительно на русском языке');
+                expect(res.emotion).toBe('alert');
+            } finally {
+                process.env.JEV_ENABLED = prevJev;
+            }
+        });
+
+        it('aiService сохраняет валидный UI action, но заменяет иноязычный текст ответа на русский', async () => {
+            const prevJev = process.env.JEV_ENABLED;
+            process.env.JEV_ENABLED = 'false';
+            try {
+                jest.spyOn(axios, 'post').mockResolvedValueOnce({
+                    data: {
+                        choices: [{
+                            message: { content: '[mood:happy] [action:set_theme:dark] Switching to dark theme right now!' }
+                        }]
+                    }
+                });
+
+                const res = await aiService.sendChatMessage({
+                    userMessage: 'Switch to dark theme'
+                });
+
+                expect(res.action).toEqual({ type: 'set_theme', theme: 'dark' });
+                expect(languageGuard.isRussianOnlyReply(res.reply)).toBe(true);
+                expect(res.reply).toContain('тёмную тему');
+                expect(res.emotion).toBe('happy');
+            } finally {
+                process.env.JEV_ENABLED = prevJev;
+            }
+        });
+
+        it('в production-режиме при нерусском ответе делает повторный запрос с жёстким напоминанием и принимает русский ответ', async () => {
+            const prevEnv = process.env.NODE_ENV;
+            const prevJev = process.env.JEV_ENABLED;
+            process.env.NODE_ENV = 'production';
+            process.env.JEV_ENABLED = 'false';
+            try {
+                const axiosSpy = jest.spyOn(axios, 'post')
+                    .mockResolvedValueOnce({
+                        data: {
+                            choices: [{
+                                message: { content: '[mood:happy] Сайн байна уу! Я — Ая!' }
+                            }]
+                        }
+                    })
+                    .mockResolvedValueOnce({
+                        data: {
+                            choices: [{
+                                message: { content: '[mood:happy] Приветик! Я — Ая, маскот платформы AeroCast! ✨' }
+                            }]
+                        }
+                    });
+
+                const res = await aiService.sendChatMessage({
+                    userMessage: 'Сайн байна уу?'
+                });
+
+                expect(axiosSpy).toHaveBeenCalledTimes(2);
+                expect(res.reply).toBe('Приветик! Я — Ая, маскот платформы AeroCast! ✨');
+                expect(languageGuard.isRussianOnlyReply(res.reply)).toBe(true);
+            } finally {
+                process.env.NODE_ENV = prevEnv;
+                process.env.JEV_ENABLED = prevJev;
+            }
+        });
+
+        it('в production-режиме если и повторный ответ модели не на русском, отдаёт гарантированный русский fallback', async () => {
+            const prevEnv = process.env.NODE_ENV;
+            const prevJev = process.env.JEV_ENABLED;
+            process.env.NODE_ENV = 'production';
+            process.env.JEV_ENABLED = 'false';
+            try {
+                const axiosSpy = jest.spyOn(axios, 'post')
+                    .mockResolvedValueOnce({
+                        data: { choices: [{ message: { content: 'Bonjour! Comment ça va?' } }] }
+                    })
+                    .mockResolvedValueOnce({
+                        data: { choices: [{ message: { content: 'Je suis Aya, la mascotte.' } }] }
+                    });
+
+                const res = await aiService.sendChatMessage({
+                    userMessage: 'Bonjour!'
+                });
+
+                expect(axiosSpy).toHaveBeenCalledTimes(2);
+                expect(languageGuard.isRussianOnlyReply(res.reply)).toBe(true);
+                expect(res.reply).toContain('исключительно на русском языке');
+                expect(res.emotion).toBe('alert');
+            } finally {
+                process.env.NODE_ENV = prevEnv;
+                process.env.JEV_ENABLED = prevJev;
+            }
+        });
+
+        it('перехватывает запрос кода на иностранном языке и отвечает по-русски', async () => {
+            const prevJev = process.env.JEV_ENABLED;
+            process.env.JEV_ENABLED = 'false';
+            try {
+                const resEn = await aiService.sendChatMessage({ userMessage: 'Write Python code for air quality parsing' });
+                expect(resEn.emotion).toBe('alert');
+                expect(languageGuard.isRussianOnlyReply(resEn.reply)).toBe(true);
+                expect(resEn.reply).toContain('программированию');
+
+                const resDe = await aiService.sendChatMessage({ userMessage: 'Schreibe Python-Code für Luftqualitätsdaten' });
+                expect(resDe.emotion).toBe('alert');
+                expect(languageGuard.isRussianOnlyReply(resDe.reply)).toBe(true);
+            } finally {
+                process.env.JEV_ENABLED = prevJev;
+            }
+        });
+    });
+});

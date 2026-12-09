@@ -1,5 +1,6 @@
 const jevClient = require('./jevClient');
 const jevConfig = require('../config/jevConfig');
+const { isLanguageSwitchRequest, RUSSIAN_ONLY_REFUSAL } = require('./languageGuard');
 
 const IS_INFORMATIONAL_QUESTION_START = /(?:^(?:какие|какой|какая|какое|какую|что\s+такое|что\s+за|расскажи|почему|зачем|откуда|где|когда|чем|в\s+ч[её]м|для\s+чего|сколько|кто)(?![а-яёa-z]))/i;
 const HAS_DIRECT_ACTION_INTENT = /(?:включ|переключ|постав|сделай|верни|выключ|отключ|убер|сним(?:и|ите|ать|аю|аем)|вруб|смени|активир)/i;
@@ -108,6 +109,16 @@ async function routeRequest({ userMessage, appContext = {}, callGemmaFallback, g
         return {
             reply: 'Хмпф! Я маскот платформы чистого воздуха AeroCast, а не поваренная книга или калькулятор! 😾 Считай свои примеры сам, а меня спрашивай про погоду и качество воздуха, ня! ✨',
             emotion: 'think',
+            model: 'jev-system1'
+        };
+    }
+
+    // Перехват явных просьб переключиться на другой язык или перевести ответ (когда нет запроса по городу/воздуху)
+    const hasEnvOrUiTopic = /(?:воздух|погод|aqi|eaqi|pm2|pm10|прогноз|архив|спутник|тем[ауеы]|дальтонизм|цветов\w*\s+слепот|air\s+quality|weather|forecast)/i.test(cleanText);
+    if (isLanguageSwitchRequest(cleanText) && !appContext.cityQuery && !hasEnvOrUiTopic) {
+        return {
+            reply: RUSSIAN_ONLY_REFUSAL,
+            emotion: 'alert',
             model: 'jev-system1'
         };
     }
@@ -400,4 +411,4 @@ async function routeRequest({ userMessage, appContext = {}, callGemmaFallback, g
     return null;
 }
 
-module.exports = { routeRequest, isMathQuery, isPromptLeakAttempt };
+module.exports = { routeRequest, isMathQuery, isPromptLeakAttempt, isLanguageSwitchRequest };
