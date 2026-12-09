@@ -143,7 +143,7 @@ function detectThemeIntent(text) {
     const hasOff = /(?:выключ|отключ|убер|убир|выруб|(?:^|\s)сним(?:и|ите|ять)(?:\s|$))/i.test(clean);
     const hasOn = /(?:включ|переключ|постав|сделай|активир|открой|вруб|верни)/i.test(clean);
     const hasDark = /(?:т[её]мн|ночн)/i.test(clean);
-    const hasLight = /(?:светл|дневн)/i.test(clean);
+    const hasLight = /(?:светл|свет(?![а-яё])|дневн)/i.test(clean);
     const hasThemeWord = /(?:тем[ауеы]|режим|стиль|оформлен)/i.test(clean);
 
     if (/(?:сделай\s+темно|темноту)/i.test(clean)) return 'dark';
@@ -172,7 +172,7 @@ function detectActionFromReply(replyText) {
         return { type: 'set_colorblind', enabled: false };
     }
 
-    const hasSwitchAction = /(?:включаю|переключаю|активирую|ставлю)/i.test(clean);
+    const hasSwitchAction = /(?:включаю|включила|переключаю|переключила|активирую|активировала|ставлю|поставила)/i.test(clean);
     if (hasSwitchAction && /(?:дейтераноп)/i.test(clean)) {
         return { type: 'set_colorblind', enabled: true, colorBlindType: 'deuteranopia' };
     }
@@ -249,6 +249,7 @@ function extractCityIntent(text) {
         let c = raw.trim().replace(/[.,!?;:()]+$/, '').trim();
         c = c.replace(/\s+(?:пожалуйста|пж|плиз)$/i, '').trim();
         c = c.replace(/\s+на\s+(?:карте|схеме|спутнике|экране)\b.*$/i, '').trim();
+        c = c.replace(/\s+(?:\d{1,2}\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)(?:\s+\d{4})?|вчера|позавчера|сегодня|завтра|послезавтра|на\s+(?:\d+|три)\s+дн[яей]?|за\s+(?:вс[её]|прошл|последн).*)$/i, '').trim();
         c = c.replace(/^(?:карту|камеру|фокус|вид|экран)\s+/i, '').trim();
         c = c.replace(/^(?:в|во|на|к|до|по|для)\s+/i, '').replace(/^(?:город[а-яё]*|локаци[а-яё]*|точк[а-яё]*)\s+/i, '').trim();
         c = c.replace(/\s+на\s+(?:карте|схеме|спутнике|экране)\b.*$/i, '').trim();
@@ -308,6 +309,19 @@ function extractCityIntent(text) {
         const city = cleanCityStr(inMatch[1]);
         if (city.length >= 2 && city.length <= 40 && !isNotCityName(city)) {
             return city;
+        }
+    }
+
+    // Поддержка строчного написания известных городов («что было в москве 7 декабря», «воздух в казани вчера»)
+    const LOWER_CITY_REGEX = /(?:^|\s)(?:в|во|на|к|до|по)\s+(?:городе\s+|город\s+)?([а-яёА-ЯЁ\-]+(?:\s+[а-яёА-ЯЁ\-]+)?)/g;
+    let lowerMatch;
+    while ((lowerMatch = LOWER_CITY_REGEX.exec(clean)) !== null) {
+        const city = cleanCityStr(lowerMatch[1]);
+        if (city.length >= 2 && city.length <= 40 && !isNotCityName(city)) {
+            const candidates = getCityCandidates(city);
+            if (candidates.some((cand) => Boolean(KNOWN_CITIES[cand.toLowerCase()]))) {
+                return city;
+            }
         }
     }
 
@@ -492,7 +506,7 @@ function isAnalyticsQuery(text) {
         return false;
     }
 
-    return /(?:аналитик|качество\s+воздуха|воздух|показател|замер|чем\s+дышим|дышать|чист(?:ый|о|ота)|смог|aqi|аки|маки|эаки|eaqi|пм|pm2|pm10|безопасно\s+ли|гулять|как\s+(?:там\s+)?дышится|в\s+(?:этой|выбранной|текущей)\s+точке|по\s+точке|здесь|прогноз|3\s+дня|три\s+дня|на\s+днях|завтра|послезавтра|средн|максим|миним|пик|прошл|предыдущ|вчера|позавчера|раньше|архив|истори|все\s+дни|всех\s+дней|весь\s+период|вс[её]\s+время|вместе\s+взят|было\s+(?:ли|самое)?)/i.test(clean);
+    return /(?:аналитик|качество\s+воздуха|воздух|показател|замер|чем\s+дышим|дышать|чист(?:ый|о|ота)|смог|aqi|аки|маки|эаки|eaqi|пм|pm2|pm10|безопасно\s+ли|гулять|как\s+(?:там\s+)?дышится|в\s+(?:этой|выбранной|текущей)\s+точке|по\s+точке|здесь|прогноз|3\s+дня|три\s+дня|на\s+днях|завтра|послезавтра|средн|максим|миним|пик|прошл|предыдущ|вчера|позавчера|раньше|архив|истори|все\s+дни|всех\s+дней|весь\s+период|вс[её]\s+время|вместе\s+взят|было\s+(?:ли|самое|в)?|января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)/i.test(clean);
 }
 
 function generateHistoryReply(historyData, locationName, cleanUserMessage = '') {
@@ -510,8 +524,27 @@ function generateHistoryReply(historyData, locationName, cleanUserMessage = '') 
     const wantsYesterday = /(?:вчера|позавчера)/i.test(cleanUserMessage);
     const wantsAvg = /(?:средн)/i.test(cleanUserMessage);
 
+    const DATE_MONTH_MAP = {
+        январ: '01', феврал: '02', март: '03', апрел: '04', ма: '05', июн: '06',
+        июл: '07', август: '08', сентябр: '09', октябр: '10', ноябр: '11', декабр: '12'
+    };
+    const dateMatch = cleanUserMessage.match(/(\d{1,2})\s+(январ|феврал|март|апрел|ма[йя]|июн|июл|август|сентябр|октябр|ноябр|декабр)[а-яё]*/i);
+    let matchedDay = null;
+    if (dateMatch && Array.isArray(pastDays)) {
+        const dayNum = String(Number(dateMatch[1])).padStart(2, '0');
+        const monthKey = Object.keys(DATE_MONTH_MAP).find((k) => dateMatch[2].toLowerCase().startsWith(k));
+        const monthNum = monthKey ? DATE_MONTH_MAP[monthKey] : null;
+        if (monthNum) {
+            const suffix = `-${monthNum}-${dayNum}`;
+            matchedDay = pastDays.find((d) => typeof d?.date === 'string' && d.date.endsWith(suffix)) || null;
+        }
+    }
+
     let text = '';
-    if (wantsAvg && pastAvgAqi !== null) {
+    if (matchedDay) {
+        const pmStr = matchedDay.avgPm25 != null ? `, средний PM2.5 — ${Number(matchedDay.avgPm25).toFixed(1)} мкг/м³` : '';
+        text = `${dateMatch[0]} в ${loc} средний индекс качества воздуха EAQI составлял ${matchedDay.avgAqi !== null ? matchedDay.avgAqi : '—'} [${matchedDay.status}], пик достигал ${matchedDay.maxAqi !== null ? matchedDay.maxAqi : '—'}${matchedDay.maxAqiTime ? ` в ${matchedDay.maxAqiTime}` : ''}${matchedDay.minAqi != null ? `, минимум — ${matchedDay.minAqi}` : ''}${pmStr}. Вся история сохранена в AeroCast, ня! ✨`;
+    } else if (wantsAvg && pastAvgAqi !== null) {
         text = `В среднем за предыдущие прошедшие дни индекс качества воздуха EAQI в ${loc} составлял ${pastAvgAqi}! Самый высокий пик достигал ${pastMaxAqi ? `${pastMaxAqi.aqi} (${pastMaxAqi.label})` : '—'}, а в самый чистый день опускался до ${pastMinAqi ? pastMinAqi.aqi : '—'}, ня! ✨`;
     } else if (wantsMaxOrPeak && pastMaxAqi) {
         text = `Хмпф, думаешь, я не слежу за архивами метеостанций?! 😼 Самый высокий пик индекса EAQI за прошедшие дни в ${loc} достигал ${pastMaxAqi.aqi} — это зафиксировано ${pastMaxAqi.label}! А в среднем за прошедший период индекс держался около ${pastAvgAqi !== null ? pastAvgAqi : 'нормы'}, ня! ✨`;
@@ -724,7 +757,7 @@ function buildPointAnalyticsReply(pointAnalytics, cleanUserMessage = '') {
         if (allDaysReply) return allDaysReply;
     }
 
-    const isHistory = /(?:прошл|предыдущ|вчера|позавчера|раньше|архив|истори|пик|было\s+(?:ли|самое)?)/i.test(cleanUserMessage);
+    const isHistory = /(?:прошл|предыдущ|вчера|позавчера|раньше|архив|истори|пик|было\s+(?:ли|самое|в)?|января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)/i.test(cleanUserMessage);
     const historyObj = pointAnalytics.historyData || pointAnalytics.historySummary;
     if (isHistory && historyObj) {
         const historyReply = generateHistoryReply(historyObj, pointAnalytics.locationName, cleanUserMessage);
@@ -957,13 +990,19 @@ async function sendChatMessage({
 
         let emotion = 'idle';
 
+        // Разделяем слипшиеся теги вроде [mood:action:set_location:Москва] или [mood:happy:action:...]
+        reply = reply.replace(
+            /[\[(](?:mood|мood|настроение|emotion):\s*(?:([a-zA-Zа-яА-ЯёЁ_-]+):)?(action:[^\]\)\n]+)[\])]/gi,
+            (_, m, act) => (m ? `[mood:${m}] ` : '') + `[${act}]`
+        );
+
         const moodRegex = /[\[(](?:mood|мood|настроение|emotion):\s*([a-zA-Zа-яА-ЯёЁ_-]+)[\])]/i;
         const moodMatch = reply.match(moodRegex);
         if (moodMatch) {
             emotion = moodMatch[1].toLowerCase();
             reply = reply.replace(/[\[(](?:mood|мood|настроение|emotion):\s*[a-zA-Zа-яА-ЯёЁ_-]+[\])]/gi, '').trim();
         }
-        reply = reply.replace(/^\[[a-zA-Zа-яА-ЯёЁ\s_-]+:[a-zA-Zа-яА-ЯёЁ\s_-]+\]\s*/i, '').trim();
+        reply = reply.replace(/^\[(?!action:)[a-zA-Zа-яА-ЯёЁ0-9\s_:-]+\]\s*/i, '').trim();
 
         let action = null;
         const actionRegex = /[\[(]action:\s*([a-zA-Z0-9_-]+)(?::([^\]\)\n]+))?[\])]/i;
@@ -1110,7 +1149,7 @@ async function sendChatMessage({
         }
 
         if (!isFollowUpAnalytics && action && action.type === 'set_location') {
-            const wantsAnalytics = /(?:воздух|аналитик|дыш|aqi|аки|маки|eaqi|пм|pm|замер|смог|чист|показател|качество|погод|прогноз|прошл|предыдущ|вчера|все\s+дни|весь\s+период|вс[её]\s+время|пик|средн)/i.test(cleanUserMessage);
+            const wantsAnalytics = /(?:воздух|аналитик|дыш|aqi|аки|маки|eaqi|пм|pm|замер|смог|чист|показател|качество|погод|прогноз|прошл|предыдущ|вчера|позавчера|архив|истори|все\s+дни|весь\s+период|вс[её]\s+время|пик|средн|было|января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)/i.test(cleanUserMessage);
             if (wantsAnalytics) {
                 action.followUpAnalytics = true;
                 // В шаге 1 Ая ТОЛЬКО перемещается и подтверждает это, никаких левых выдуманных цифр!
@@ -1398,7 +1437,7 @@ async function sendChatMessage({
                     const allDaysReply = generateAllDaysReply(effectivePointAnalytics.allDaysSummary, effectivePointAnalytics.locationName, cleanUserMessage);
                     if (allDaysReply) return allDaysReply;
                 }
-                const isHistory = /(?:прошл|предыдущ|вчера|позавчера|раньше|архив|истори|пик|было\s+(?:ли|самое)?)/i.test(cleanUserMessage);
+                const isHistory = /(?:прошл|предыдущ|вчера|позавчера|раньше|архив|истори|пик|было\s+(?:ли|самое|в)?|января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)/i.test(cleanUserMessage);
                 const historyObj = effectivePointAnalytics.historyData || effectivePointAnalytics.historySummary;
                 if (isHistory && historyObj) {
                     const historyReply = generateHistoryReply(historyObj, effectivePointAnalytics.locationName, cleanUserMessage);

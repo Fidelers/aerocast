@@ -40,6 +40,8 @@ services:
       - JEV_WORKERS=1
       - JEV_MANY_MODE=exact
       - JEV_FLASH_ATTN=auto
+      - JEV_N_CTX=4096
+      - JEV_N_SEQ_MAX=2
       - PYTHONUNBUFFERED=1
     deploy:
       resources:

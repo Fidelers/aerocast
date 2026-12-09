@@ -342,5 +342,51 @@ describe('Russian-only language enforcement', () => {
                 process.env.JEV_ENABLED = prevJev;
             }
         });
+
+        it('извлекает строчные города с датой ("Что было в москве 7 декабря"), разделяет слипшиеся теги и распознаёт "свет тему"', async () => {
+            expect(aiService.extractCityIntent('Что было в москве 7 декабря')).toBe('москве');
+            expect(aiService.detectThemeIntent('Включи свет тему')).toBe('light');
+            expect(aiService.detectActionFromReply('Я уже включила светлую тему для тебя!')).toEqual({
+                type: 'set_theme',
+                theme: 'light'
+            });
+
+            const histReply = aiService.generateHistoryReply({
+                pastDays: [
+                    { date: '2026-12-07', dayLabel: 'ПН, 7 дек', avgAqi: 24, status: 'Хорошо', maxAqi: 38, maxAqiTime: '19:00', minAqi: 14, avgPm25: 11.2 }
+                ]
+            }, 'Москва, Россия', 'Что было в москве 7 декабря');
+            expect(histReply.reply).toContain('7 декабря');
+            expect(histReply.reply).toContain('24');
+            expect(histReply.reply).toContain('38');
+
+            const prevJev = process.env.JEV_ENABLED;
+            process.env.JEV_ENABLED = 'false';
+            try {
+                jest.spyOn(axios, 'post').mockResolvedValueOnce({
+                    data: {
+                        choices: [{
+                            message: {
+                                content: '[mood:action:set_location:Москва] Поняла, ня!'
+                            }
+                        }]
+                    }
+                });
+
+                const res = await aiService.sendChatMessage({
+                    userMessage: 'Что было в москве 7 декабря'
+                });
+                expect(res.action).toEqual(expect.objectContaining({
+                    type: 'set_location',
+                    cityName: 'Москва, Россия',
+                    followUpAnalytics: true
+                }));
+                expect(res.reply).not.toContain('[mood:');
+                expect(res.reply).not.toContain('[action:');
+                expect(res.reply).toContain('Москву');
+            } finally {
+                process.env.JEV_ENABLED = prevJev;
+            }
+        });
     });
 });

@@ -528,7 +528,7 @@ class JevStyleDecisionGGUF(DecisionBase):
 
     def __init__(self, model_dir=HERE, quant="F16", gguf=None, binary=None, category=None, head_max=HARD_HEAD_MAX,
                  max_len=CONTEXT_LIMIT, n_gpu_layers=999, threads=None, flash_attn="auto", n_ubatch=1024,
-                 many_mode="exact", verify=False, stderr=None, split_options=True):
+                 many_mode="exact", verify=False, stderr=None, split_options=True, n_ctx=LLAMA_N_CTX, n_seq_max=17):
         self.split_options = bool(split_options)
         if many_mode not in MANY_MODES:
             raise ValueError(f"many_mode must be one of {MANY_MODES}, got {many_mode!r}")
@@ -541,8 +541,8 @@ class JevStyleDecisionGGUF(DecisionBase):
                 raise RuntimeError(f"integrity check failed: {res}")
         self._setup(model_dir, model_dir / "tokenizer" / "tokenizer.json", category, head_max, max_len)
         self.binary = find_scorer(binary)
-        cmd = [str(self.binary), "--model", str(self.gguf), "--n-ctx", str(LLAMA_N_CTX), "--n-ubatch", str(n_ubatch),
-               "--ngl", str(n_gpu_layers), "--flash-attn", flash_attn, "--n-seq-max", "17", "--n-outputs-max", "256"]
+        cmd = [str(self.binary), "--model", str(self.gguf), "--n-ctx", str(int(n_ctx)), "--n-ubatch", str(n_ubatch),
+               "--ngl", str(n_gpu_layers), "--flash-attn", flash_attn, "--n-seq-max", str(int(n_seq_max)), "--n-outputs-max", "256"]
         if threads:
             cmd += ["--threads", str(threads)]
         self.proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,

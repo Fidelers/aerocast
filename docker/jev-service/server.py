@@ -46,6 +46,9 @@ def _create_engine_instance():
     flash_attn = os.getenv("JEV_FLASH_ATTN", "on").strip().lower()
     if flash_attn not in ("on", "off", "auto"):
         flash_attn = "auto"
+    n_ctx = int(os.getenv("JEV_N_CTX", "4096"))
+    default_seq_max = 2 if many_mode == "exact" else 8
+    n_seq_max = int(os.getenv("JEV_N_SEQ_MAX", str(default_seq_max)))
 
     return JevStyleDecisionGGUF(
         model_dir=str(MODEL_DIR),
@@ -56,6 +59,8 @@ def _create_engine_instance():
         threads=num_threads,
         flash_attn=flash_attn,
         many_mode=many_mode,
+        n_ctx=n_ctx,
+        n_seq_max=n_seq_max,
         stderr=sys.stderr,
     )
 
