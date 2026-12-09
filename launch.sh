@@ -278,10 +278,158 @@ except (KeyboardInterrupt, BrokenPipeError):
 '
 }
 
-do_logs() {
+# Проксирование ИИ: ожидание готовности сервисов (таймаут ~60с на каждый порт)
+wait_ai_ports() {
+    local url="$1"
+    local name="$2"
+    local elapsed=0
+    until curl -s -m 2 "$url" >/dev/null 2>&1; do
+        if [ "$elapsed" -ge 60 ]; then
+            echo -e "${YELLOW}[ВНИМАНИЕ] $name не ответил за 60с, продолжаем без ожидания.${NC}"
+            return 1
+        fi
+        sleep 2
+        elapsed=$((elapsed + 2))
+    done
+    echo -e "${GREEN}$name готов.${NC}"
+    return 0
+}
+
+# Проксирование ИИ: жив ли туннель (PID-файл, fallback — pgrep)
+tunnel_running() {
+    local pid_file="$SCRIPT_DIR/.ai-tunnel.pid"
+    if [ -f "$pid_file" ]; then
+        local pid
+        pid=$(cat "$pid_file" 2>/dev/null)
+        if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+            return 0
+        fi
+    fi
+    pgrep -f "ssh.*127.0.0.1:8080" >/dev/null 2>&1
+}
+
+# Общая часть запуска ИИ: ожидание портов + поднятие туннеля
+start_ai_tunnel() {
+    echo -e "\n${BOLD}Ожидание готовности ИИ-сервисов...${NC}"
+    wait_ai_ports "http://localhost:8080/health" "llama-server (8080)"
+    wait_ai_ports "http://localhost:8001/docs" "jev-service (8001)"
+
+    if tunnel_running; then
+        echo -e "${YELLOW}[ВНИМАНИЕ] Туннель к VPS уже запущен!${NC}"
+        return 0
+    fi
+
+    echo "Запуск SSH-туннеля к VPS в фоновом режиме..."
+    # -N: без shell; ServerAlive* — контроль живости; ExitOnForwardFailure — выход, если порт занят
+    nohup ssh -N \
+        -R 127.0.0.1:8080:localhost:8080 \
+        -R 127.0.0.1:8001:localhost:8001 \
+        -o ServerAliveInterval=30 -o ServerAliveCountMax=3 \
+        -o ExitOnForwardFailure=yes \
+        root@2.27.2.124 > "$SCRIPT_DIR/.ai-tunnel.log" 2>&1 &
+    local tunnel_pid=$!
+    echo "$tunnel_pid" > "$SCRIPT_DIR/.ai-tunnel.pid"
+
+    sleep 3
+    if ! kill -0 "$tunnel_pid" 2>/dev/null; then
+        if grep -q "remote port forwarding failed" "$SCRIPT_DIR/.ai-tunnel.log" 2>/dev/null; then
+            echo -e "${RED}[ОШИБКА] ИИ уже хостит кто-то другой, одновременно работает только один туннель.${NC}"
+            echo -e "Дождитесь его остановки или используйте пункт R (AI Rebuild) после освобождения VPS."
+        else
+            echo -e "${RED}[ОШИБКА] Туннель завершился сразу после запуска. Логи (.ai-tunnel.log):${NC}"
+            cat "$SCRIPT_DIR/.ai-tunnel.log"
+        fi
+        rm -f "$SCRIPT_DIR/.ai-tunnel.pid"
+        return 1
+    fi
+
+    echo -e "${GREEN}Туннель запущен (PID: $tunnel_pid).${NC}"
+    echo -e "\n${BOLD}Проверка: http://2.27.2.124/api/ai/status — оба флага должны быть true.${NC}"
+}
+
+do_ai() {
     clear
-    echo -e "${CYAN}========================================================================${NC}"
-    echo -e "${BOLD}  AEROCAST — ЛОГИ В РЕАЛЬНОМ ВРЕМЕНИ${NC}  ${YELLOW}(Ctrl+C — возврат в меню)${NC}"
+    echo -e "${CYAN}======================================================${NC}"
+    echo -e "${CYAN}Запуск ИИ-сервисов и туннеля к VPS...${NC}"
+    echo -e "${CYAN}======================================================${NC}"
+    check_docker || return 1
+    $COMPOSE_CMD up -d llama-server jev-service
+    if [ $? -ne 0 ]; then
+        echo -e "\n${RED}[ОШИБКА] Не удалось запустить ИИ-сервисы!${NC}"
+        return 1
+    fi
+    start_ai_tunnel
+}
+
+do_rebuild_ai() {
+    clear
+    echo -e "${CYAN}======================================================${NC}"
+    echo -e "${CYAN}Пересборка и запуск ИИ-сервисов...${NC}"
+    echo -e "${CYAN}======================================================${NC}"
+    check_docker || return 1
+    echo -e "${BOLD}[1/3] Сборка образов ИИ-сервисов...${NC}"
+    if ! $COMPOSE_CMD build llama-server jev-service; then
+        echo -e "\n${RED}[ОШИБКА] Сборка завершилась с ошибкой!${NC}"
+        return 1
+    fi
+    echo -e "\n${BOLD}[2/3] Запуск ИИ-сервисов...${NC}"
+    $COMPOSE_CMD up -d llama-server jev-service
+    if [ $? -ne 0 ]; then
+        echo -e "\n${RED}[ОШИБКА] Не удалось запустить ИИ-сервисы!${NC}"
+        return 1
+    fi
+    echo -e "\n${BOLD}[3/3] Подключение туннеля к VPS...${NC}"
+    start_ai_tunnel
+}
+
+do_stop_ai() {
+    clear
+    echo -e "${CYAN}======================================================${NC}"
+    echo -e "${CYAN}Остановка туннеля и ИИ-сервисов...${NC}"
+    echo -e "${CYAN}======================================================${NC}"
+    local stopped=0
+    local pid_file="$SCRIPT_DIR/.ai-tunnel.pid"
+
+    # 1. Туннель: по сохраненному PID
+    if [ -f "$pid_file" ]; then
+        local pid
+        pid=$(cat "$pid_file" 2>/dev/null)
+        if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
+            kill "$pid" 2>/dev/null || true
+            sleep 2
+            if kill -0 "$pid" 2>/dev/null; then
+                kill -9 "$pid" 2>/dev/null || true
+            fi
+            stopped=1
+        fi
+        rm -f "$pid_file"
+    fi
+
+    # 2. Туннель: fallback по процессам ssh с нашими портами
+    pkill -f "ssh.*127.0.0.1:8080" 2>/dev/null && stopped=1
+    pkill -f "ssh.*127.0.0.1:8001" 2>/dev/null && stopped=1
+
+    # 3. Контрольная проверка
+    if pgrep -f "ssh.*127.0.0.1:8080" >/dev/null 2>&1 || pgrep -f "ssh.*127.0.0.1:8001" >/dev/null 2>&1; then
+        echo -e "${YELLOW}[ВНИМАНИЕ] Некоторые ssh-процессы туннеля всё ещё живы — потребовалось ручное вмешательство.${NC}"
+    fi
+
+    if [ $stopped -eq 1 ]; then
+        echo -e "${GREEN}Туннель остановлен.${NC}"
+    else
+        echo -e "${YELLOW}Туннель не был запущен.${NC}"
+    fi
+
+    # 4. Контейнеры: именно stop, чтобы не терять тома и конфигурацию
+    echo ""
+    if [ -n "$COMPOSE_CMD" ] && docker info >/dev/null 2>&1; then
+        $COMPOSE_CMD stop llama-server jev-service
+    fi
+
+    echo -e "\n${GREEN}ИИ остановлен. VPS вернулся в режим без нейросетей (http://2.27.2.124/api/ai/status → false).${NC}"
+}
+
+do_logs() {
     echo -e "${CYAN}========================================================================${NC}"
     echo -e "  Модели:  \033[42;30;1m ⚡ JEV \033[0m System 1   |   \033[45;97;1m 🧠 GEMMA \033[0m System 2   |   ${CYAN}[SERVER]${NC}"
     echo -e "  Показатели: время ответа, активная нейросеть, скорость (ток/с)"
@@ -320,6 +468,20 @@ do_status() {
         echo -e "${GREEN}Фронтенд РАБОТАЕТ: http://localhost:5173${NC}"
     else
         echo -e "${YELLOW}Фронтенд НЕ запущен.${NC}"
+    fi
+
+    echo -e "\n${BOLD}[ИИ-сервисы (llama-server, jev-service)]:${NC}"
+    if [ -n "$COMPOSE_CMD" ]; then
+        $COMPOSE_CMD ps llama-server jev-service 2>/dev/null || true
+    else
+        echo -e "${RED}Docker Compose не установлен.${NC}"
+    fi
+
+    echo -e "\n${BOLD}[Туннель к VPS]:${NC}"
+    if tunnel_running; then
+        echo -e "${GREEN}Туннель РАБОТАЕТ (VPS подключен к локальным ИИ).${NC}"
+    else
+        echo -e "${YELLOW}Туннель НЕ запущен.${NC}"
     fi
     echo ""
 }
@@ -497,6 +659,11 @@ do_help() {
     echo -e "${BOLD}Комплексные команды:${NC}"
     echo "  all            - Запуск Docker и фронтенда"
     echo "  stop-all       - Остановка Docker и фронтенда"
+    echo ""
+    echo -e "${BOLD}Проксирование ИИ (туннель к VPS):${NC}"
+    echo "  ai             - Запустить ИИ-сервисы и туннель к VPS"
+    echo "  rebuild-ai     - Пересобрать образы ИИ и запустить туннель"
+    echo "  stop-ai        - Остановить туннель и ИИ-сервисы"
     echo -e "${CYAN}======================================================${NC}"
 }
 
@@ -515,10 +682,13 @@ if [ $# -gt 0 ]; then
         logs-front)           do_logs_front ;;
         all|start-all)        do_start_all ;;
         stop-all)             do_stop_all ;;
+        ai)                   do_ai ;;
+        rebuild-ai)           do_rebuild_ai ;;
+        stop-ai)              do_stop_ai ;;
         help|-h|--help)       do_help ;;
         *)
             echo -e "${RED}[ОШИБКА] Неизвестный параметр: $1${NC}"
-            echo "Доступные команды: start, stop, restart, rebuild, logs, status, front, stop-front, all, stop-all"
+            echo "Доступные команды: start, stop, restart, rebuild, logs, status, front, stop-front, all, stop-all, ai, rebuild-ai, stop-ai"
             exit 1
             ;;
     esac
@@ -549,6 +719,11 @@ while true; do
     echo -e "${BOLD} [Комплекс]${NC}"
     echo "   A. Start All   - Запустить всё (Docker + Фронтенд)"
     echo "   S. Stop All    - Остановить всё (Docker + Фронтенд)"
+    echo ""
+    echo -e "${BOLD} [ПРОКСИРОВАНИЕ ИИ]${NC}"
+    echo "   I. AI Start    - Запустить ИИ-сервисы и туннель к VPS"
+    echo "   R. AI Rebuild  - Пересобрать образы и запустить ИИ-сервисы"
+    echo "   X. Stop AI     - Остановить туннель и ИИ-сервисы"
     echo "   0. Exit        - Выход"
     echo ""
     echo -e "${CYAN}======================================================${NC}"
@@ -567,6 +742,9 @@ while true; do
         l|L) do_logs_front ;;
         a|A) do_start_all ;;
         s|S) do_stop_all ;;
+        i|I) do_ai ;;
+        r|R) do_rebuild_ai ;;
+        x|X) do_stop_ai ;;
         0|q|Q)
             echo "Выход..."
             exit 0
