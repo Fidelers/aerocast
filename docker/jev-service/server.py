@@ -3,9 +3,11 @@ import os
 import queue
 import sys
 import threading
+import time
 import traceback
 from pathlib import Path
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from typing import Dict, Any, List, Optional
 
@@ -173,7 +175,25 @@ def decide_many(req: ScoreManyRequest):
     try:
         eng = _ensure_worker_alive(eng)
         formatted_questions = [make_question(q) for q in req.questions]
+        t0 = time.perf_counter()
         results = eng.decide_many(req.state, formatted_questions)
+        elapsed_ms = (time.perf_counter() - t0) * 1000.0
+
+        timing = getattr(eng, "last_timing", None) or {}
+        shared_tokens = int(timing.get("shared_tokens") or 0)
+        if shared_tokens > 0 and len(results) > 1:
+            total_tokens = shared_tokens + sum(
+                max(0, int(res.get("input_tokens", 0)) - shared_tokens)
+                for res in results
+            )
+        else:
+            total_tokens = sum(int(res.get("input_tokens", 0)) for res in results)
+        tok_s = (total_tokens / (elapsed_ms / 1000.0)) if elapsed_ms > 0 else 0.0
+
+        print(
+            f"[JEV_METRIC] time_ms={elapsed_ms:.1f} tokens={total_tokens} tok_s={tok_s:.1f} questions={len(results)}",
+            flush=True,
+        )
 
         response_data = {}
         for q_meta, res in zip(req.questions, results):
@@ -183,7 +203,14 @@ def decide_many(req: ScoreManyRequest):
                 "probabilities": res.get("probabilities"),
                 "top_probability": res.get("top_probability"),
             }
-        return response_data
+        return JSONResponse(
+            content=response_data,
+            headers={
+                "X-Jev-Time-Ms": f"{elapsed_ms:.1f}",
+                "X-Jev-Tokens": str(total_tokens),
+                "X-Jev-Tok-S": f"{tok_s:.1f}",
+            },
+        )
     except Exception as e:
         print(f"[JevService] Error during decide_many: {e}", file=sys.stderr, flush=True)
         traceback.print_exc()

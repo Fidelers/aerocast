@@ -108,13 +108,198 @@ do_rebuild() {
     echo -e "\n${GREEN}Готово.${NC}"
 }
 
+format_docker_logs() {
+    python3 -u -c '
+import json
+import re
+import sys
+from datetime import datetime, timezone
+
+ANSI_RE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
+LINE_RE = re.compile(r"^([A-Za-z0-9_.-]+)\s*\|\s?(.*)$")
+TS_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.\d+)?Z(?:\s+(.*))?$")
+
+RESET = "\033[0m"
+BOLD = "\033[1m"
+DIM = "\033[2m"
+RED = "\033[31m"
+GREEN = "\033[32m"
+YELLOW = "\033[33m"
+BLUE = "\033[34m"
+MAGENTA = "\033[35m"
+CYAN = "\033[36m"
+WHITE = "\033[97m"
+BG_GEMMA = "\033[45;97;1m"
+BG_JEV = "\033[42;30;1m"
+BG_FALLBACK = "\033[43;30;1m"
+
+NOISE_PATTERNS = (
+    re.compile(r"GET /health HTTP/1\.1\"\s+200 OK"),
+    re.compile(r"POST /decide_many HTTP/1\.1\"\s+200 OK"),
+    re.compile(r"^\[JEV_METRIC\]\s+"),
+    re.compile(r"^\.{5,}$"),
+    re.compile(r"^◇\s+injected env"),
+    re.compile(r"^\d+\.\d+\.\d+\.\d+\s+I\s+slot\s+(?:select|launch_slot_|print_timing|release):"),
+    re.compile(r"^\d+\.\d+\.\d+\.\d+\s+I\s+slot\s+print_timing:"),
+    re.compile(r"graphs reused\s*="),
+    re.compile(r"graph reallocs\s*="),
+    re.compile(r"prompt eval time\s*="),
+    re.compile(r"eval time\s*="),
+    re.compile(r"total time\s*="),
+)
+
+EMOTION_MAP = {
+    "happy": "😊 happy",
+    "think": "🤔 think",
+    "alert": "⚠️ alert",
+    "idle": "💬 idle",
+}
+
+def fmt_ms(ms):
+    if ms is None:
+        return "—"
+    ms = float(ms)
+    if ms >= 1000.0:
+        return f"{ms / 1000.0:.2f} с"
+    if ms >= 10.0:
+        return f"{ms:.0f} мс"
+    return f"{ms:.1f} мс"
+
+def service_badge(svc):
+    s = svc.lower()
+    if "jev" in s:
+        return f"{YELLOW}[JEV   ]{RESET}"
+    if "llama" in s or "gemma" in s:
+        return f"{MAGENTA}[GEMMA ]{RESET}"
+    if "server" in s:
+        return f"{CYAN}[SERVER]{RESET}"
+    return f"{BLUE}[{svc[:6].upper():<6}]{RESET}"
+
+def parse_ts(raw_msg):
+    tm = TS_RE.match(raw_msg)
+    if tm:
+        try:
+            dt = datetime.strptime(tm.group(1), "%Y-%m-%dT%H:%M:%S").replace(tzinfo=timezone.utc).astimezone()
+            return dt.strftime("%H:%M:%S"), (tm.group(2) or "").strip()
+        except Exception:
+            pass
+    return datetime.now().strftime("%H:%M:%S"), raw_msg
+
+def format_ai_metric(raw_json, ts):
+    try:
+        m = json.loads(raw_json)
+    except Exception:
+        return None
+    engine = m.get("engine", "fallback")
+    source = m.get("source", "model")
+    time_ms = m.get("time_ms", 0.0)
+    model_ms = m.get("model_ms", time_ms)
+    tokens = int(m.get("tokens") or 0)
+    tok_s = float(m.get("tok_s") or 0.0)
+    jev_ms = m.get("jev_ms")
+    emotion = EMOTION_MAP.get(m.get("emotion", "idle"), m.get("emotion", "idle"))
+    action = m.get("action")
+    is_err = bool(m.get("error"))
+
+    if engine == "gemma":
+        badge = f"{BG_GEMMA} 🧠 GEMMA {RESET}"
+    elif engine == "jev":
+        badge = f"{BG_JEV} ⚡ JEV   {RESET}"
+    else:
+        badge = f"{BG_FALLBACK} 🛠 FALLBACK {RESET}"
+
+    if engine == "gemma" and jev_ms is not None:
+        time_part = f"{WHITE}{BOLD}⏱ {fmt_ms(time_ms)}{RESET} {DIM}(jev: {fmt_ms(jev_ms)}, gen: {fmt_ms(model_ms)}){RESET}"
+    elif source == "rule":
+        time_part = f"{WHITE}{BOLD}⏱ {fmt_ms(time_ms)}{RESET} {DIM}(правило){RESET}"
+    elif source == "guard":
+        time_part = f"{WHITE}{BOLD}⏱ {fmt_ms(time_ms)}{RESET} {DIM}(фильтр){RESET}"
+    else:
+        time_part = f"{WHITE}{BOLD}⏱ {fmt_ms(time_ms)}{RESET}"
+
+    if tokens > 0 and tok_s > 0:
+        speed_part = f"{GREEN}{BOLD}⚡ {tok_s:.1f} ток/с{RESET} {DIM}({tokens} ток){RESET}"
+    elif source == "rule":
+        speed_part = f"{DIM}⚡ мгновенно (0 ток){RESET}"
+    else:
+        speed_part = f"{DIM}⚡ — ток/с{RESET}"
+
+    extra_parts = []
+    if action:
+        extra_parts.append(f"{CYAN}⚙ {action}{RESET}")
+    extra_parts.append(emotion)
+    if is_err:
+        extra_parts.append(f"{RED}{BOLD}✖ ERROR{RESET}")
+
+    extra = " │ ".join(extra_parts)
+    return f"{DIM}{ts}{RESET} │ {badge} │ {time_part} │ {speed_part} │ {extra}"
+
+try:
+    for raw in sys.stdin:
+        line = ANSI_RE.sub("", raw.rstrip("\r\n"))
+        if not line.strip():
+            continue
+        m = LINE_RE.match(line)
+        if not m:
+            print(line, flush=True)
+            continue
+        svc, raw_msg = m.group(1), m.group(2).strip()
+        if not raw_msg:
+            continue
+        ts, msg = parse_ts(raw_msg)
+        if not msg:
+            continue
+        if any(p.search(msg) for p in NOISE_PATTERNS):
+            continue
+
+        if msg.startswith("[AI_METRIC] "):
+            formatted = format_ai_metric(msg[len("[AI_METRIC] "):], ts)
+            if formatted:
+                print(formatted, flush=True)
+                continue
+
+        badge = service_badge(svc)
+        low = msg.lower()
+        if "[llm error]" in low or "traceback" in low or "error:" in low or "ошибка" in low or re.search(r"\b50\d\b", msg):
+            color = RED
+        elif "warn:" in low or "[jevclient]" in low or re.search(r"^\d+\.\d+\.\d+\.\d+\s+W\s+", msg):
+            color = YELLOW
+        elif "ready" in low or "запущен" in low or "listening on" in low or "model loaded" in low:
+            color = GREEN
+        else:
+            color = ""
+
+        if color:
+            print(f"{DIM}{ts}{RESET} │ {badge} │ {color}{msg}{RESET}", flush=True)
+        else:
+            print(f"{DIM}{ts}{RESET} │ {badge} │ {msg}", flush=True)
+except (KeyboardInterrupt, BrokenPipeError):
+    pass
+'
+}
+
 do_logs() {
     clear
-    echo -e "${CYAN}======================================================${NC}"
-    echo -e "${CYAN}Просмотр логов Docker (Ctrl+C для выхода)${NC}"
-    echo -e "${CYAN}======================================================${NC}"
+    echo -e "${CYAN}========================================================================${NC}"
+    echo -e "${BOLD}  AEROCAST — ЛОГИ В РЕАЛЬНОМ ВРЕМЕНИ${NC}  ${YELLOW}(Ctrl+C — возврат в меню)${NC}"
+    echo -e "${CYAN}========================================================================${NC}"
+    echo -e "  Модели:  \033[42;30;1m ⚡ JEV \033[0m System 1   |   \033[45;97;1m 🧠 GEMMA \033[0m System 2   |   ${CYAN}[SERVER]${NC}"
+    echo -e "  Показатели: время ответа, активная нейросеть, скорость (ток/с)"
+    echo -e "${CYAN}========================================================================${NC}"
     check_docker || return 1
-    $COMPOSE_CMD logs -f
+
+    if [ "${1:-}" = "--raw" ]; then
+        $COMPOSE_CMD logs -f --tail=80 || true
+        return 0
+    fi
+
+    if command -v python3 >/dev/null 2>&1; then
+        trap ':' INT
+        $COMPOSE_CMD logs -f -t --tail=80 2>&1 | format_docker_logs || true
+        trap - INT
+    else
+        $COMPOSE_CMD logs -f -t --tail=80 || true
+    fi
 }
 
 do_status() {
@@ -322,7 +507,7 @@ if [ $# -gt 0 ]; then
         stop|down)            do_stop ;;
         restart)              do_restart ;;
         rebuild|build)        do_rebuild ;;
-        logs)                 do_logs ;;
+        logs)                 shift; do_logs "$@" ;;
         status|ps)            do_status ;;
         start-front|front-start|front|frontend) do_start_front ;;
         stop-front|front-stop) do_stop_front ;;

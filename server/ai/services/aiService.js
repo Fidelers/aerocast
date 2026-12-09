@@ -3,6 +3,7 @@ const aiConfig = require('../config/aiConfig');
 const promptManager = require('./promptManager');
 const geocodingService = require('../../services/geocodingService');
 const aiRouter = require('./aiRouter');
+const jevClient = require('./jevClient');
 const languageGuard = require('./languageGuard');
 
 function fixFeminineGrammar(text) {
@@ -781,7 +782,62 @@ function aqiToEmotion(aqi) {
     return 'alert';
 }
 
-async function sendChatMessage({
+function logChatTelemetry(result, telemetry, totalMs) {
+    if (process.env.NODE_ENV === 'test') return;
+
+    const jevStats = telemetry?.jevStats || null;
+    const gemmaStats = telemetry?.gemmaStats || null;
+    let engine = 'fallback';
+    let source = 'fallback';
+    let modelMs = totalMs;
+    let tokens = 0;
+    let tokPerSec = 0;
+
+    if (telemetry?.usedGemma && gemmaStats) {
+        engine = 'gemma';
+        source = 'model';
+        modelMs = gemmaStats.llmMs;
+        tokens = gemmaStats.genTokens;
+        tokPerSec = gemmaStats.tokPerSec;
+    } else if (result?.model === 'jev-system1' || result?.model === 'jev-fast-template') {
+        engine = 'jev';
+        source = jevStats ? 'model' : 'rule';
+        modelMs = jevStats ? jevStats.timeMs : totalMs;
+        tokens = jevStats ? jevStats.tokens : 0;
+        tokPerSec = jevStats ? jevStats.tokPerSec : 0;
+    } else if (jevStats) {
+        engine = 'jev';
+        source = 'guard';
+        modelMs = jevStats.timeMs;
+        tokens = jevStats.tokens;
+        tokPerSec = jevStats.tokPerSec;
+    }
+
+    const metric = {
+        engine,
+        source,
+        time_ms: Number(totalMs.toFixed(1)),
+        model_ms: Number(modelMs.toFixed(1)),
+        tokens,
+        tok_s: Number(tokPerSec.toFixed(1)),
+        jev_ms: jevStats ? Number(jevStats.timeMs.toFixed(1)) : null,
+        emotion: result?.emotion || 'idle',
+        action: result?.action?.type || null,
+        error: Boolean(result?.error)
+    };
+
+    console.log(`[AI_METRIC] ${JSON.stringify(metric)}`);
+}
+
+async function sendChatMessage(params) {
+    const totalStartMs = performance.now();
+    const telemetry = { jevStats: null, gemmaStats: null, usedGemma: false };
+    const result = await executeSendChatMessage(params, telemetry);
+    logChatTelemetry(result, telemetry, performance.now() - totalStartMs);
+    return result;
+}
+
+async function executeSendChatMessage({
     history = [],
     userMessage,
     currentLayer,
@@ -793,7 +849,7 @@ async function sendChatMessage({
     forecastData,
     historyData,
     isFollowUpAnalytics = false
-}) {
+}, telemetry = {}) {
     if (!pointAnalytics && (pointData || forecastData || historyData)) {
         pointAnalytics = {};
         if (pointData) {
@@ -841,6 +897,9 @@ async function sendChatMessage({
     const cityQuery = isFollowUpAnalytics ? null : extractCityIntent(cleanUserMessage);
 
     if (process.env.JEV_ENABLED !== 'false' && !isFollowUpAnalytics) {
+        if (typeof jevClient.resetLastStats === 'function') {
+            jevClient.resetLastStats();
+        }
         const routedResult = await aiRouter.routeRequest({
             userMessage: cleanUserMessage,
             appContext: {
@@ -855,6 +914,9 @@ async function sendChatMessage({
             callGemmaFallback: () => null,
             generateFastPointReply: (analytics, text) => generatePointAnalyticsReply(analytics, text)
         });
+        if (typeof jevClient.getLastStats === 'function') {
+            telemetry.jevStats = jevClient.getLastStats() || null;
+        }
 
         if (routedResult) {
             return routedResult;
@@ -955,16 +1017,40 @@ async function sendChatMessage({
             payload.repetition_penalty = aiConfig.repeatPenalty;
         }
 
-        let response = await retry(() => axios.post(
-            `${aiConfig.baseURL}/chat/completions`,
-            payload,
-            {
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                timeout: aiConfig.timeoutMs
-            }
-        ));
+        const callChatCompletions = async (reqPayload) => {
+            const llmStartMs = performance.now();
+            const resp = await retry(() => axios.post(
+                `${aiConfig.baseURL}/chat/completions`,
+                reqPayload,
+                {
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    timeout: aiConfig.timeoutMs
+                }
+            ));
+            const llmMs = performance.now() - llmStartMs;
+            const data = resp?.data || {};
+            const timings = data.timings || {};
+            const usage = data.usage || {};
+            const genTokens = Number(timings.predicted_n ?? usage.completion_tokens ?? 0);
+            const genMs = Number(timings.predicted_ms ?? llmMs);
+            const tokPerSec = Number(
+                timings.predicted_per_second ??
+                (genTokens > 0 && genMs > 0 ? (genTokens / (genMs / 1000)) : 0)
+            );
+            telemetry.usedGemma = true;
+            telemetry.gemmaStats = {
+                model: data.model || aiConfig.model,
+                genTokens,
+                promptTokens: Number(timings.prompt_n ?? usage.prompt_tokens ?? 0),
+                tokPerSec,
+                llmMs
+            };
+            return resp;
+        };
+
+        let response = await callChatCompletions(payload);
 
         let choice = response.data?.choices?.[0];
         let reply = choice?.message?.content || '';
@@ -974,16 +1060,7 @@ async function sendChatMessage({
             .trim();
 
         if (!stripEmptyCheck(reply) && process.env.NODE_ENV !== 'test') {
-            response = await retry(() => axios.post(
-                `${aiConfig.baseURL}/chat/completions`,
-                payload,
-                {
-                    headers: {
-                        'Content-Type': 'application/json'
-                    },
-                    timeout: aiConfig.timeoutMs
-                }
-            ));
+            response = await callChatCompletions(payload);
             choice = response.data?.choices?.[0];
             reply = choice?.message?.content || '';
         }
@@ -1253,11 +1330,7 @@ async function sendChatMessage({
                     messages: strictMessages,
                     temperature: Math.min(aiConfig.temperature || 0.8, 0.4)
                 };
-                const retryResp = await retry(() => axios.post(
-                    `${aiConfig.baseURL}/chat/completions`,
-                    retryPayload,
-                    { headers: { 'Content-Type': 'application/json' }, timeout: aiConfig.timeoutMs }
-                ));
+                const retryResp = await callChatCompletions(retryPayload);
                 const retryChoice = retryResp.data?.choices?.[0];
                 let retryRaw = retryChoice?.message?.content || '';
                 const retryMood = retryRaw.match(moodRegex);
