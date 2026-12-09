@@ -6,6 +6,7 @@ const ALLOWED_LATIN_TOKENS = new Set([
     'uv', 'dust', 'voc', 'ppb', 'ppm', 'ffp', 'ffp2', 'ffp3', 'who', 'epa', 'eu',
     'api', 'json', 'csv', 'sql', 'html', 'css', 'js', 'ts', 'php', 'cpp',
     'python', 'javascript', 'typescript', 'java', 'bash', 'linux', 'docker',
+    'let', 'const', 'var', 'react', 'vue', 'nodejs', 'arduino', 'excel', 'curl',
     'chatgpt', 'gpt', 'gpt4', 'gemini', 'claude', 'openai', 'google', 'anthropic',
     'utc', 'gmt', 'url', 'http', 'https', 'max', 'min', 'avg', 'ok', 'v3', 'gemma', 'llama'
 ]);
