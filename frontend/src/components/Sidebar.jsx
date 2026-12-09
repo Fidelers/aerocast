@@ -850,10 +850,6 @@ function Sidebar({
           <AiChatModal
             isOpen={true}
             onClose={() => setIsAiChatOpen(false)}
-            onOpenSettings={() => {
-              if (typeof onOpenSettings === 'function') onOpenSettings();
-              else setIsSettingsOpen(true);
-            }}
             embedded={true}
             mascotUnderChat={mascotMode === 'mascot'}
             activeBaseLayer={activeBaseLayer}

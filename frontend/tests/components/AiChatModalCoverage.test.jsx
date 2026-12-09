@@ -1775,21 +1775,18 @@ describe('AiChatModalCoverage', () => {
     delete window.SpeechRecognition;
   });
 
-  it('покрывает кнопку настроек и рендеринг эмоций в embedded режиме', async () => {
-    const handleOpenSettings = vi.fn();
+  it('не отображает кнопку настроек и покрывает рендеринг эмоций в embedded режиме', async () => {
     render(
       <AiChatModal
         isOpen={true}
         embedded={true}
         mascotUnderChat={true}
         onClose={vi.fn()}
-        onOpenSettings={handleOpenSettings}
       />
     );
 
-    const settingsBtn = screen.getByLabelText('Настройки');
-    await userEvent.click(settingsBtn);
-    expect(handleOpenSettings).toHaveBeenCalled();
+    expect(screen.queryByTestId('ai-chat-settings-btn')).toBeNull();
+    expect(screen.queryByLabelText('Настройки')).toBeNull();
 
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,

@@ -765,31 +765,8 @@ describe('SidebarCoverage – граничные случаи и полное п
 
             fireEvent.click(openChatBtn);
 
-            expect(container.querySelector('.sidebar-ai-chat-container')).toBeDefined();
-
-            const settingsBtnNoProp = container.querySelector('.sidebar-chat-active-container button[aria-label="Настройки"]');
-            expect(settingsBtnNoProp).toBeDefined();
-            fireEvent.click(settingsBtnNoProp);
-            expect(document.querySelector('.settings-modal-overlay')).toBeDefined();
-        });
-
-        it('открывает настройки из встроенного чата при наличии внешнего пропа onOpenSettings (line 903)', () => {
-            const onOpenSettingsMock = vi.fn();
-            const { container } = render(
-                <Sidebar
-                    airData={mockAirData}
-                    isOpen={true}
-                    mascotMode="button"
-                    onOpenSettings={onOpenSettingsMock}
-                />
-            );
-
-            const openChatBtn = screen.getByTestId('open-ai-chat-btn');
-            fireEvent.click(openChatBtn);
-
-            const settingsBtn = container.querySelector('.sidebar-chat-active-container button[aria-label="Настройки"]');
-            fireEvent.click(settingsBtn);
-            expect(onOpenSettingsMock).toHaveBeenCalledTimes(1);
+            expect(container.querySelector('.sidebar-chat-active-container')).toBeDefined();
+            expect(container.querySelector('.sidebar-chat-active-container button[aria-label="Настройки"]')).toBeNull();
         });
 
         it('игнорирует начало перетаскивания мыши без хэндла и при открытом чате', () => {
