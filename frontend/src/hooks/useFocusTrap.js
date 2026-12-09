@@ -9,21 +9,90 @@ const FOCUSABLE_SELECTOR = [
   '[tabindex]:not([tabindex="-1"])',
 ].join(', ');
 
+const inertLockCounts = new WeakMap();
+const originallyInertElements = new WeakSet();
+
+function isElementFocusable(el, container) {
+  let cur = el;
+  while (cur) {
+    if (cur.hasAttribute?.('hidden') || cur.hasAttribute?.('inert') || cur.inert) {
+      return false;
+    }
+    if (cur.getAttribute?.('aria-hidden') === 'true') {
+      return false;
+    }
+    if (typeof window !== 'undefined' && window.getComputedStyle) {
+      const style = window.getComputedStyle(cur);
+      if (style && (style.display === 'none' || style.visibility === 'hidden')) {
+        return false;
+      }
+    }
+    if (cur === container) break;
+    cur = cur.parentElement;
+  }
+  return true;
+}
+
 function getFocusableElements(container) {
   if (!container) return [];
-  return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter((el) => {
-    if (el.getAttribute('aria-hidden') === 'true') return false;
-    const style = typeof window !== 'undefined' && window.getComputedStyle
-      ? window.getComputedStyle(el)
-      : null;
-    if (style && (style.display === 'none' || style.visibility === 'hidden')) return false;
-    return true;
-  });
+  return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter((el) =>
+    isElementFocusable(el, container)
+  );
+}
+
+function lockBackgroundInert(container) {
+  const locked = [];
+  let cur = container;
+
+  while (cur && cur.parentElement && cur !== document.body) {
+    const parent = cur.parentElement;
+    for (const sibling of Array.from(parent.children)) {
+      if (sibling === cur) continue;
+      const count = inertLockCounts.get(sibling) || 0;
+      if (count === 0) {
+        if (sibling.inert || sibling.hasAttribute('inert')) {
+          originallyInertElements.add(sibling);
+        } else {
+          originallyInertElements.delete(sibling);
+          sibling.inert = true;
+          if (typeof sibling.setAttribute === 'function') {
+            sibling.setAttribute('inert', '');
+          }
+        }
+      }
+      inertLockCounts.set(sibling, count + 1);
+      locked.push(sibling);
+    }
+    cur = parent;
+  }
+
+  return () => {
+    for (const el of locked) {
+      const count = inertLockCounts.get(el) || 0;
+      if (count <= 1) {
+        inertLockCounts.delete(el);
+        if (!originallyInertElements.has(el)) {
+          el.inert = false;
+          if (typeof el.removeAttribute === 'function') {
+            el.removeAttribute('inert');
+          }
+        }
+        originallyInertElements.delete(el);
+      } else {
+        inertLockCounts.set(el, count - 1);
+      }
+    }
+  };
+}
+
+function isTopmostDialog(container) {
+  const openDialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
+  return openDialogs.length === 0 || openDialogs[openDialogs.length - 1] === container;
 }
 
 /**
- * Удерживает фокус (Tab / Shift+Tab) внутри активного модального диалога
- * и возвращает фокус на исходный элемент при закрытии.
+ * Удерживает фокус (Tab / Shift+Tab) внутри активного модального диалога,
+ * изолирует фон через inert и возвращает фокус на исходный элемент при закрытии.
  */
 export default function useFocusTrap(containerRef, isActive) {
   const previousFocusRef = useRef(null);
@@ -34,25 +103,28 @@ export default function useFocusTrap(containerRef, isActive) {
     if (!container) return;
 
     previousFocusRef.current = document.activeElement;
+    const releaseInert = lockBackgroundInert(container);
 
-    if (!container.contains(document.activeElement)) {
-      const focusables = getFocusableElements(container);
+    const focusFirstInside = () => {
+      const currentContainer = containerRef.current;
+      if (!currentContainer) return;
+      const focusables = getFocusableElements(currentContainer);
       if (focusables.length > 0 && typeof focusables[0].focus === 'function') {
         focusables[0].focus({ preventScroll: true });
-      } else if (typeof container.focus === 'function') {
-        container.focus({ preventScroll: true });
+      } else if (typeof currentContainer.focus === 'function') {
+        currentContainer.focus({ preventScroll: true });
       }
+    };
+
+    if (!container.contains(document.activeElement)) {
+      focusFirstInside();
     }
 
     const handleKeyDown = (e) => {
       if (e.key !== 'Tab') return;
 
       const currentContainer = containerRef.current;
-      if (!currentContainer) return;
-
-      // В стеке вложенных модалок фокус перехватывает только верхний диалог
-      const openDialogs = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
-      if (openDialogs.length > 0 && openDialogs[openDialogs.length - 1] !== currentContainer) {
+      if (!currentContainer || !isTopmostDialog(currentContainer)) {
         return;
       }
 
@@ -80,11 +152,25 @@ export default function useFocusTrap(containerRef, isActive) {
       }
     };
 
-    window.addEventListener('keydown', handleKeyDown);
+    const handleFocusIn = (e) => {
+      const currentContainer = containerRef.current;
+      if (!currentContainer || !isTopmostDialog(currentContainer)) {
+        return;
+      }
+      const target = e.target;
+      if (!target || typeof target.nodeType !== 'number' || !currentContainer.contains(target)) {
+        focusFirstInside();
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown, true);
+    window.addEventListener('focusin', handleFocusIn, true);
     return () => {
-      window.removeEventListener('keydown', handleKeyDown);
+      window.removeEventListener('keydown', handleKeyDown, true);
+      window.removeEventListener('focusin', handleFocusIn, true);
+      releaseInert();
       const prev = previousFocusRef.current;
-      if (prev && prev.isConnected && typeof prev.focus === 'function') {
+      if (prev && prev.isConnected && !prev.closest?.('[inert]') && typeof prev.focus === 'function') {
         prev.focus({ preventScroll: true });
       }
     };
