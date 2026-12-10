@@ -24,7 +24,7 @@ describe('Service: historyService', () => {
     });
 
     describe('saveFromResponse()', () => {
-        it('должен сохранять только прошлые часы и удалять записи старше 7 суток', async () => {
+        it('должен сохранять только прошлые часы и удалять записи старше 8 суток', async () => {
             const mockData = {
                 latitude: 55.75,
                 longitude: 37.61,
@@ -50,10 +50,10 @@ describe('Service: historyService', () => {
             // Метка без смещения интерпретируется как UTC
             expect(insertCalls[0][1][2]).toBe(Date.parse('2026-09-19T11:00:00Z'));
 
-            const sevenDaysAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+            const eightDaysAgo = Date.now() - 8 * 24 * 60 * 60 * 1000;
             expect(mockDb.run).toHaveBeenCalledWith(
                 'DELETE FROM air_quality_history WHERE timestamp < ?',
-                [sevenDaysAgo]
+                [eightDaysAgo]
             );
         });
 

@@ -107,6 +107,22 @@ function Sidebar({
     ? selectedTimeIndex
     : internalTimeIndex;
 
+  const preferredHourRef = useRef(null);
+  const preservePreferredHourRef = useRef(false);
+
+  useEffect(() => {
+    if (preservePreferredHourRef.current) {
+      preservePreferredHourRef.current = false;
+      return;
+    }
+    if (activeTimeIndex !== null && activeTimeIndex !== undefined && timeArray[activeTimeIndex]) {
+      const parsed = parseIsoTimeString(timeArray[activeTimeIndex]);
+      if (parsed) {
+        preferredHourRef.current = parsed.hour;
+      }
+    }
+  }, [activeTimeIndex, timeArray]);
+
   const currentDay = useMemo(() => {
     if (days.length === 0) return null;
 
@@ -164,12 +180,23 @@ function Sidebar({
     const clickedDay = days.find((d) => d.dateStr === dateStr);
     if (clickedDay && clickedDay.hours && clickedDay.hours.length > 0) {
       let targetHour = null;
-      if (activeTimeIndex !== null && activeTimeIndex !== undefined && timeArray[activeTimeIndex]) {
-        const currentParsed = parseIsoTimeString(timeArray[activeTimeIndex]);
-        if (currentParsed) {
-          targetHour = clickedDay.hours.find((h) => h.hour === currentParsed.hour);
+      const targetHourValue = preferredHourRef.current ?? (
+        activeTimeIndex !== null && activeTimeIndex !== undefined && timeArray[activeTimeIndex]
+          ? parseIsoTimeString(timeArray[activeTimeIndex])?.hour
+          : null
+      );
+
+      if (targetHourValue !== null && targetHourValue !== undefined) {
+        targetHour = clickedDay.hours.find((h) => h.hour === targetHourValue);
+        if (!targetHour) {
+          targetHour = clickedDay.hours.reduce((best, h) =>
+            Math.abs(h.hour - targetHourValue) < Math.abs(best.hour - targetHourValue) ? h : best
+          , clickedDay.hours[0]);
+          handleHourClick(targetHour.index, { preservePreferredHour: true });
+          return;
         }
       }
+
       if (!targetHour) {
         targetHour = clickedDay.hours[0];
       }
@@ -192,7 +219,9 @@ function Sidebar({
 
     const targetTimestamp = timeArray[targetIndex];
     const parsed = parseIsoTimeString(targetTimestamp);
+    preservePreferredHourRef.current = false;
     if (parsed) {
+      preferredHourRef.current = parsed.hour;
       setSelectedDayStr(parsed.dateStr);
     }
 
@@ -214,7 +243,18 @@ function Sidebar({
     }
   }, [timeArray, referenceDate, handleSelectTime]);
 
-  const handleHourClick = (globalIndex) => {
+  const handleHourClick = (globalIndex, { preservePreferredHour = false } = {}) => {
+    if (preservePreferredHour && globalIndex !== activeTimeIndex) {
+      preservePreferredHourRef.current = true;
+    } else if (!preservePreferredHour) {
+      preservePreferredHourRef.current = false;
+      if (globalIndex !== null && globalIndex !== undefined && timeArray[globalIndex]) {
+        const parsed = parseIsoTimeString(timeArray[globalIndex]);
+        if (parsed) {
+          preferredHourRef.current = parsed.hour;
+        }
+      }
+    }
     setInternalTimeIndex(globalIndex);
     if (typeof handleSelectTime === 'function') {
       handleSelectTime(globalIndex);

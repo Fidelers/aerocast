@@ -10,7 +10,9 @@ import {
     groupTimesByDay,
     findDefaultTimeIndex,
     isForecastTime,
-    formatSelectedTimeInfo
+    formatSelectedTimeInfo,
+    computeAirHistory,
+    computeAllDaysSummary
 } from '../../src/utils/timeUtils.js';
 
 describe('timeUtils: часовой пояс пользователя', () => {
@@ -139,6 +141,67 @@ describe('timeUtils: часовой пояс пользователя', () => {
             expect(info.kind).toBe('current');
             expect(info.timeLabel).toBe('19:00');
             expect(info.label).toContain('в 19:00');
+        });
+    });
+
+    describe('11-дневное окно (7 архив + сегодня + 3 прогноз) с полными 3-часовыми слотами в любом поясе', () => {
+        function buildServerUtcRange(startIsoDate = '2026-12-02', daysCount = 13) {
+            const times = [];
+            const startMs = Date.parse(`${startIsoDate}T00:00:00Z`);
+            for (let d = 0; d < daysCount; d += 1) {
+                for (let h = 0; h < 24; h += 1) {
+                    const dt = new Date(startMs + (d * 24 + h) * 3600 * 1000);
+                    const y = dt.getUTCFullYear();
+                    const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+                    const day = String(dt.getUTCDate()).padStart(2, '0');
+                    const hr = String(dt.getUTCHours()).padStart(2, '0');
+                    times.push(`${y}-${m}-${day}T${hr}:00`);
+                }
+            }
+            return times;
+        }
+
+        const expectedLabels = ['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00'];
+
+        it.each([
+            ['Asia/Novokuznetsk', '2026-12-10T07:26:52Z', '2026-12-03', '2026-12-10', '2026-12-13'],
+            ['UTC', '2026-12-10T07:26:52Z', '2026-12-03', '2026-12-10', '2026-12-13'],
+            ['America/New_York', '2026-12-10T07:26:52Z', '2026-12-03', '2026-12-10', '2026-12-13'],
+            ['Asia/Kamchatka', '2026-12-10T15:00:00Z', '2026-12-04', '2026-12-11', '2026-12-14'],
+        ])('в поясе %s возвращает ровно 11 дней с полными слотами 00:00..21:00', (tz, refIso, firstDay, todayDay, lastDay) => {
+            process.env.TZ = tz;
+            const ref = new Date(refIso);
+            const timeArray = buildServerUtcRange('2026-12-02', 13);
+
+            const days = groupTimesByDay(timeArray, ref);
+            expect(days).toHaveLength(11);
+            expect(days[0].dateStr).toBe(firstDay);
+            expect(days[7].dateStr).toBe(todayDay);
+            expect(days[7].isToday).toBe(true);
+            expect(days[10].dateStr).toBe(lastDay);
+
+            expect(days.filter((d) => d.isPast)).toHaveLength(7);
+            expect(days.filter((d) => d.isToday)).toHaveLength(1);
+            expect(days.filter((d) => d.isForecast)).toHaveLength(3);
+
+            days.forEach((day) => {
+                expect(day.hours.map((h) => h.timeLabel)).toEqual(expectedLabels);
+            });
+
+            const hourly = {
+                time: timeArray,
+                european_aqi: new Array(timeArray.length).fill(25),
+                pm2_5: new Array(timeArray.length).fill(10),
+                pm10: new Array(timeArray.length).fill(15)
+            };
+
+            const history = computeAirHistory(hourly, ref);
+            expect(history.pastDaysCount).toBe(7);
+
+            const summary = computeAllDaysSummary(hourly, ref);
+            expect(summary.totalDaysCount).toBe(11);
+            expect(summary.pastCount).toBe(7);
+            expect(summary.forecastCount).toBe(3);
         });
     });
 });

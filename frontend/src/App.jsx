@@ -493,6 +493,7 @@ function App({ referenceDate } = {}) {
                 onClose={handleCloseDynamicsModal}
                 airData={airData}
                 selectedTimeIndex={selectedTimeIndex}
+                referenceDate={activeReferenceDate}
                 coords={coords}
                 locationName={locationName}
                 theme={theme}

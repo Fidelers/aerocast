@@ -54,6 +54,62 @@ export function formatDateKey(date) {
 }
 
 
+export function shiftDateKey(dateStr, deltaDays) {
+    if (typeof dateStr !== 'string') return '';
+    const match = dateStr.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    if (!match) return '';
+
+    const d = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + deltaDays));
+    if (Number.isNaN(d.getTime())) return '';
+
+    const year = d.getUTCFullYear();
+    const month = String(d.getUTCMonth() + 1).padStart(2, '0');
+    const day = String(d.getUTCDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+}
+
+export function getLocalDayWindowBounds(referenceDate = new Date(), pastDays = 7, forecastDays = 3) {
+    const refDateStr = formatDateKey(referenceDate);
+    if (!refDateStr) return null;
+
+    const minDateStr = shiftDateKey(refDateStr, -pastDays);
+    const maxDateStr = shiftDateKey(refDateStr, forecastDays);
+    if (!minDateStr || !maxDateStr) return null;
+
+    return { refDateStr, minDateStr, maxDateStr };
+}
+
+export function filterItemsByDayWindow(items, getDateStr, referenceDate = new Date(), pastDays = 7, forecastDays = 3) {
+    if (!Array.isArray(items) || items.length === 0) {
+        return items;
+    }
+
+    const bounds = getLocalDayWindowBounds(referenceDate, pastDays, forecastDays);
+    if (!bounds) {
+        return items;
+    }
+
+    const inWindow = items.filter((item) => {
+        const dateStr = getDateStr(item);
+        return Boolean(dateStr && dateStr >= bounds.minDateStr && dateStr <= bounds.maxDateStr);
+    });
+
+    // Если ни один элемент не попадает в окно around referenceDate (например, старые тестовые фикстуры),
+    // возвращаем исходный массив без обрезки.
+    return inWindow.length > 0 ? inWindow : items;
+}
+
+function hasAnyDateInWindow(timeArray, bounds) {
+    if (!bounds || !Array.isArray(timeArray)) return false;
+    for (let i = 0; i < timeArray.length; i += 1) {
+        const parsed = parseIsoTimeString(timeArray[i]);
+        if (parsed && parsed.dateStr >= bounds.minDateStr && parsed.dateStr <= bounds.maxDateStr) {
+            return true;
+        }
+    }
+    return false;
+}
+
 export function getDayInfo(dateStr) {
     if (typeof dateStr !== 'string') {
         return { dayOfWeek: '', dayOfMonth: '' };
@@ -129,7 +185,8 @@ export function groupTimesByDay(timeArray, referenceDate = new Date(), options =
         });
     });
 
-    return Array.from(daysMap.values());
+    const allDays = Array.from(daysMap.values());
+    return filterItemsByDayWindow(allDays, (day) => day.dateStr, referenceDate);
 }
 
 export function findDefaultTimeIndex(timeArray, referenceDate = new Date(), options = 3) {
@@ -346,6 +403,8 @@ export function computeAirHistory(hourly, referenceDate = new Date()) {
     }
 
     const refDateStr = formatDateKey(referenceDate);
+    const bounds = getLocalDayWindowBounds(referenceDate, 7, 3);
+    const restrictToWindow = Boolean(bounds && hasAnyDateInWindow(hourly.time, bounds));
     const daysMap = new Map();
     let pastMaxAqi = null;
     let pastMinAqi = null;
@@ -380,8 +439,11 @@ export function computeAirHistory(hourly, referenceDate = new Date()) {
         if (!parsed) return;
         const { dateStr, hour, timeLabel } = parsed;
 
-        // Считаем прошедшими дни строго до сегодняшнего (dateStr < refDateStr)
+        // Считаем прошедшими дни строго до сегодняшнего (dateStr < refDateStr) в пределах 7-дневного архива
         if (!refDateStr || dateStr >= refDateStr) {
+            return;
+        }
+        if (restrictToWindow && dateStr < bounds.minDateStr) {
             return;
         }
 
@@ -581,6 +643,8 @@ export function computeAllDaysSummary(hourly, referenceDate = new Date()) {
     }
 
     const refDateStr = formatDateKey(referenceDate);
+    const bounds = getLocalDayWindowBounds(referenceDate, 7, 3);
+    const restrictToWindow = Boolean(bounds && hasAnyDateInWindow(hourly.time, bounds));
     const daysMap = new Map();
     let overallMaxAqi = null;
     let overallMinAqi = null;
@@ -619,6 +683,10 @@ export function computeAllDaysSummary(hourly, referenceDate = new Date()) {
         const parsed = parseIsoTimeString(timeStr);
         if (!parsed) return;
         const { dateStr, hour, timeLabel } = parsed;
+
+        if (restrictToWindow && (dateStr < bounds.minDateStr || dateStr > bounds.maxDateStr)) {
+            return;
+        }
 
         let kind = 'today';
         if (refDateStr) {

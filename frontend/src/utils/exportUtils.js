@@ -71,11 +71,15 @@ export function buildExportDataset({
   switch (scope) {
     case 'selection_only': {
       if (customRange && allRecords.length > 0) {
-        const start = Math.max(0, Math.min(allRecords.length - 1, customRange.startGlobal));
-        const end = Math.max(0, Math.min(allRecords.length - 1, customRange.endGlobal));
-        const minIdx = Math.min(start, end);
-        const maxIdx = Math.max(start, end);
-        records = allRecords.slice(minIdx, maxIdx + 1);
+        const minIdx = Math.min(customRange.startGlobal, customRange.endGlobal);
+        const maxIdx = Math.max(customRange.startGlobal, customRange.endGlobal);
+        if (allRecords[0]?.globalIndex !== undefined) {
+          records = allRecords.filter((r) => r.globalIndex >= minIdx && r.globalIndex <= maxIdx);
+        } else {
+          const start = Math.max(0, Math.min(allRecords.length - 1, minIdx));
+          const end = Math.max(0, Math.min(allRecords.length - 1, maxIdx));
+          records = allRecords.slice(start, end + 1);
+        }
         if (stepHours > 1) {
           records = records.filter((_, i) => i % stepHours === 0);
         }

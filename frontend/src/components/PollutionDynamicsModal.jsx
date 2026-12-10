@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import DynamicsChart from './DynamicsChart';
 import AnalyticsExportModal from './AnalyticsExportModal';
 import useFocusTrap from '../hooks/useFocusTrap';
-import { parseIsoTimeString } from '../utils/timeUtils';
+import { parseIsoTimeString, filterItemsByDayWindow } from '../utils/timeUtils';
 import '../styles/PollutionDynamicsModal.css';
 
 const POLLUTANTS_CONFIG = [
@@ -87,6 +87,7 @@ export default function PollutionDynamicsModal({
   onClose,
   airData,
   selectedTimeIndex = 0,
+  referenceDate,
   coords,
   locationName = 'Новокузнецк, Россия',
   theme = 'light',
@@ -183,16 +184,22 @@ export default function PollutionDynamicsModal({
   const parsedCurrent = parseIsoTimeString(currentIso);
   const selectedDateStr = parsedCurrent?.dateStr || currentIso.split('T')[0] || '';
 
-  const allRecords = airData.hourly.time.map((t, idx) =>
+  const rawRecords = airData.hourly.time.map((t, idx) =>
     buildHourRecord(t, idx, airData.hourly, idx === safeIdx, idx % 24)
+  );
+  const allRecords = filterItemsByDayWindow(
+    rawRecords,
+    (r) => parseIsoTimeString(r.time)?.dateStr || '',
+    referenceDate || new Date()
   );
 
   let visibleSlice;
 
   if (customRange) {
-    const startG = Math.max(0, Math.min(allRecords.length - 1, customRange.startGlobal));
-    const endG = Math.max(0, Math.min(allRecords.length - 1, customRange.endGlobal));
-    visibleSlice = allRecords.slice(Math.min(startG, endG), Math.max(startG, endG) + 1);
+    const minG = Math.min(customRange.startGlobal, customRange.endGlobal);
+    const maxG = Math.max(customRange.startGlobal, customRange.endGlobal);
+    const ranged = allRecords.filter((r) => r.globalIndex >= minG && r.globalIndex <= maxG);
+    visibleSlice = ranged.length > 0 ? ranged : allRecords;
   } else if (!isAllDays && rangePreset === 'day') {
     const dayRecords = [];
     allRecords.forEach((r) => {
@@ -208,15 +215,17 @@ export default function PollutionDynamicsModal({
       visibleSlice = allRecords.slice(0, Math.min(24, allRecords.length));
     }
   } else if (rangePreset === '3days') {
-    const centerIdx = safeIdx;
-    const startG = Math.max(0, centerIdx - 24);
-    const endG = Math.min(allRecords.length - 1, startG + 71);
-    visibleSlice = allRecords.slice(startG, endG + 1);
+    const foundPos = allRecords.findIndex((r) => r.globalIndex === safeIdx);
+    const centerPos = foundPos !== -1 ? foundPos : 0;
+    const startPos = Math.max(0, centerPos - 24);
+    const endPos = Math.min(allRecords.length - 1, startPos + 71);
+    visibleSlice = allRecords.slice(startPos, endPos + 1);
   } else if (rangePreset === 'week') {
-    const centerIdx = safeIdx;
-    const startG = Math.max(0, centerIdx - 72);
-    const endG = Math.min(allRecords.length - 1, startG + 167);
-    visibleSlice = allRecords.slice(startG, endG + 1);
+    const foundPos = allRecords.findIndex((r) => r.globalIndex === safeIdx);
+    const centerPos = foundPos !== -1 ? foundPos : 0;
+    const startPos = Math.max(0, centerPos - 72);
+    const endPos = Math.min(allRecords.length - 1, startPos + 167);
+    visibleSlice = allRecords.slice(startPos, endPos + 1);
   } else {
     visibleSlice = allRecords;
   }

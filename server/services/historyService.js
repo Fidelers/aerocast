@@ -3,7 +3,7 @@
 const { getDB } = require('../config/db');
 const { formatIsoHourMillis } = require('./timeUtils');
 
-const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+const ARCHIVE_RETENTION_MS = 8 * 24 * 60 * 60 * 1000;
 const UTC_OFFSET = '+00:00';
 
 async function getDbOrNull() {
@@ -78,7 +78,7 @@ async function saveFromResponse(data) {
             }
         }
 
-        await db.run('DELETE FROM air_quality_history WHERE timestamp < ?', [now - SEVEN_DAYS_MS]);
+        await db.run('DELETE FROM air_quality_history WHERE timestamp < ?', [now - ARCHIVE_RETENTION_MS]);
     } catch (error) {
     }
 }
@@ -120,7 +120,7 @@ async function mergeWithFresh(freshData, lat, lon) {
                  WHERE latitude = ? AND longitude = ?
                    AND timestamp >= ?
                  ORDER BY timestamp ASC`,
-                [lat2, lon2, Date.now() - SEVEN_DAYS_MS]
+                [lat2, lon2, Date.now() - ARCHIVE_RETENTION_MS]
             );
         } catch (error) {
             archiveRows = [];

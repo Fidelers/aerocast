@@ -1014,4 +1014,48 @@ describe('PollutionDynamicsModal component (поверхностное окно 
         window.innerWidth = originalInnerWidth;
         window.matchMedia = origMatchMedia;
     });
+
+    it('43. Ограничивает все записи модального окна 11-дневным окном (264 часа) при расширенном UTC-массиве', () => {
+        const time = [];
+        const startMs = Date.parse('2026-12-02T00:00:00Z');
+        for (let d = 0; d < 13; d += 1) {
+            for (let h = 0; h < 24; h += 1) {
+                const dt = new Date(startMs + (d * 24 + h) * 3600 * 1000);
+                const y = dt.getUTCFullYear();
+                const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+                const day = String(dt.getUTCDate()).padStart(2, '0');
+                const hr = String(dt.getUTCHours()).padStart(2, '0');
+                time.push(`${y}-${m}-${day}T${hr}:00`);
+            }
+        }
+        const extendedAirData = {
+            latitude: 53.7596,
+            longitude: 87.1467,
+            hourly: {
+                time,
+                european_aqi: new Array(time.length).fill(25),
+                pm2_5: new Array(time.length).fill(10),
+                pm10: new Array(time.length).fill(15),
+                nitrogen_dioxide: new Array(time.length).fill(12),
+                sulphur_dioxide: new Array(time.length).fill(3),
+                ozone: new Array(time.length).fill(30),
+                carbon_monoxide: new Array(time.length).fill(150)
+            }
+        };
+
+        render(
+            <PollutionDynamicsModal
+                isOpen={true}
+                onClose={vi.fn()}
+                airData={extendedAirData}
+                selectedTimeIndex={8 * 24 + 12}
+                referenceDate={new Date('2026-12-10T12:00:00Z')}
+            />
+        );
+
+        fireEvent.click(screen.getByTestId('preset-all-btn'));
+        const metaText = screen.getByRole('dialog').querySelector('.dynamics-modal-meta').textContent;
+        expect(metaText).toMatch(/3 дек.*13 дек/);
+        expect(metaText).not.toMatch(/2 дек|14 дек/);
+    });
 });

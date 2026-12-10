@@ -343,15 +343,15 @@ describe('Service: spatialCacheService (Пространственное кэш�
             expect(isSaved).toBe(true);
         });
 
-        it('TTL ещё валиден, но сетка загружена вчера (покрывает только сегодня+2) — возвращает null: нужны свежие точки на будущее', async () => {
+        it('TTL ещё валиден, но сетка загружена вчера (покрывает только сегодня+3) — возвращает null: нужны свежие точки на будущее', async () => {
             // Текущее время: 2026-10-09 15:00 Мск; кэш сохранён вчера (2026-10-08),
-            // прогноз заканчивается 2026-10-11 = сегодня+2, а нужно сегодня+3 (2026-10-12)
+            // прогноз заканчивается 2026-10-12 = сегодня+3, а нужно сегодня+4 (2026-10-13)
             const yesterdayMs = Date.now() - 24 * 3600 * 1000;
             mockDb.get.mockResolvedValue({
                 data: JSON.stringify({
                     ...sampleMacro,
                     cached_date: '2026-10-08',
-                    time: ['2026-10-02T00:00', '2026-10-11T23:00']
+                    time: ['2026-10-01T00:00', '2026-10-12T23:00']
                 }),
                 expires_at: Date.now() + 3600 * 1000,
                 updated_at: yesterdayMs
@@ -364,14 +364,14 @@ describe('Service: spatialCacheService (Пространственное кэш�
             expect(isSaved).toBe(false);
         });
 
-        it('сетка, покрывающая прогноз до сегодня+3 (2026-10-12T23:00), отдаётся из кэша даже с истёкшим TTL', async () => {
+        it('сетка, покрывающая прогноз до сегодня+4 (2026-10-13T23:00), отдаётся из кэша даже с истёкшим TTL', async () => {
             // Сценарий: сетка загружена сегодня, сервер перезагрузили — чтение идёт только из
-            // SQLite (in-memory пуст); покрытие "сегодня+3" делает запись действительной
+            // SQLite (in-memory пуст); покрытие "сегодня+4" делает запись действительной
             mockDb.get.mockResolvedValue({
                 data: JSON.stringify({
                     ...sampleMacro,
                     cached_date: '2026-10-09',
-                    time: ['2026-10-02T00:00', '2026-10-12T23:00']
+                    time: ['2026-10-01T00:00', '2026-10-13T23:00']
                 }),
                 expires_at: Date.now() - 1000,
                 updated_at: Date.now()
@@ -383,13 +383,13 @@ describe('Service: spatialCacheService (Пространственное кэш�
             expect(await spatialCacheService.isMacroGridSavedToday(key)).toBe(true);
         });
 
-        it('coversForecastHorizon: true для покрытия сегодня+3, false для сегодня+2 и без массива time', () => {
+        it('coversForecastHorizon: true для покрытия сегодня+4, false для сегодня+3 и без массива time', () => {
             const timeUtils = require('../../services/timeUtils');
+            const todayPlus4 = timeUtils.getTodayDateString(Date.now() + 4 * 24 * 3600 * 1000);
             const todayPlus3 = timeUtils.getTodayDateString(Date.now() + 3 * 24 * 3600 * 1000);
-            const todayPlus2 = timeUtils.getTodayDateString(Date.now() + 2 * 24 * 3600 * 1000);
 
-            expect(spatialCacheService.coversForecastHorizon({ time: [`${todayPlus3}T23:00`] })).toBe(true);
-            expect(spatialCacheService.coversForecastHorizon({ time: ['2000-01-01T00:00', `${todayPlus2}T23:00`] })).toBe(false);
+            expect(spatialCacheService.coversForecastHorizon({ time: [`${todayPlus4}T23:00`] })).toBe(true);
+            expect(spatialCacheService.coversForecastHorizon({ time: ['2000-01-01T00:00', `${todayPlus3}T23:00`] })).toBe(false);
             expect(spatialCacheService.coversForecastHorizon({ points: [] })).toBe(false);
             expect(spatialCacheService.coversForecastHorizon({ time: [] })).toBe(false);
             expect(spatialCacheService.coversForecastHorizon(null)).toBe(false);

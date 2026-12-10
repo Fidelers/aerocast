@@ -262,9 +262,9 @@ function isRecordSavedToday(record, updatedAt) {
     return true;
 }
 
-// Горизонт прогноза макросетки: batchAirService запрашивает Open-Meteo с forecast_days=4,
-// т.е. сегодня + 3 дня вперёд (264 часа = 7 суток архива + 4 суток прогноза).
-const MACRO_COVER_DAYS_AHEAD = 3;
+// Горизонт прогноза макросетки: batchAirService запрашивает Open-Meteo с forecast_days=5,
+// т.е. сегодня + 4 дня вперёд в UTC, чтобы покрывать 3 дня прогноза в любом локальном часовом поясе.
+const MACRO_COVER_DAYS_AHEAD = 4;
 
 function getGridLastCoveredDate(gridData) {
     const time = gridData?.time;

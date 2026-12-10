@@ -994,6 +994,58 @@ describe('Sidebar – интерактивные элементы', () => {
             expect(dayCards[0].className).toContain('day-card--active');
         }
     });
+
+    it('при переходе по всем 11 дням сохраняется выбранное время (включая 00:00, 03:00, 06:00 на 1-м дне и 09:00..21:00 на 3-м прогнозном)', () => {
+        const time = [];
+        const startMs = Date.parse('2026-09-20T00:00:00Z');
+        for (let d = 0; d < 13; d += 1) {
+            for (let h = 0; h < 24; h += 1) {
+                const dt = new Date(startMs + (d * 24 + h) * 3600 * 1000);
+                const y = dt.getUTCFullYear();
+                const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+                const day = String(dt.getUTCDate()).padStart(2, '0');
+                const hr = String(dt.getUTCHours()).padStart(2, '0');
+                time.push(`${y}-${m}-${day}T${hr}:00`);
+            }
+        }
+        const fullAirData = { latitude: 53.7596, longitude: 87.1467, hourly: { time } };
+        const refDate = new Date('2026-09-28T10:00:00Z');
+        const { container } = render(<Sidebar airData={fullAirData} referenceDate={refDate} />);
+
+        const dayCards = container.querySelectorAll('.day-card');
+        expect(dayCards).toHaveLength(11);
+        expect(container.querySelectorAll('.day-card--forecast')).toHaveLength(3);
+
+        // Выбираем 03:00 на сегодняшнем дне и переходим на 1-й архивный день
+        fireEvent.click(screen.getByTestId('time-btn-03:00'));
+        fireEvent.click(dayCards[0]);
+        expect(dayCards[0].className).toContain('day-card--active');
+        expect(container.querySelector('.time--active')?.textContent).toBe('03:00');
+
+        // Выбираем 21:00 и переходим на 3-й день прогноза
+        fireEvent.click(screen.getByTestId('time-btn-21:00'));
+        fireEvent.click(dayCards[10]);
+        expect(dayCards[10].className).toContain('day-card--active');
+        expect(container.querySelector('.time--active')?.textContent).toBe('21:00');
+    });
+
+    it('сохраняет предпочтительный час пользователя при возврате с неполного дня на полный', () => {
+        const { container } = render(<Sidebar airData={mockAirData} />);
+        const dayCards = container.querySelectorAll('.day-card');
+
+        // Выбираем 2026-09-28 и час 03:00
+        fireEvent.click(dayCards[1]);
+        fireEvent.click(screen.getByTestId('time-btn-03:00'));
+        expect(container.querySelector('.time--active')?.textContent).toBe('03:00');
+
+        // Переходим на 2026-09-27, где доступны только 18:00 и 21:00 (нет 03:00)
+        fireEvent.click(dayCards[0]);
+        expect(container.querySelector('.time--active')?.textContent).toBe('18:00');
+
+        // Переходим на 2026-09-29 (есть 00:00 и 03:00) — предпочтение 03:00 должно восстановиться
+        fireEvent.click(dayCards[2]);
+        expect(container.querySelector('.time--active')?.textContent).toBe('03:00');
+    });
 });
 
 

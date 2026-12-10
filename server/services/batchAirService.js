@@ -61,7 +61,7 @@ async function fetchBatchAirQuality(coordinates) {
         const lats = coordinates.map(c => Number(c.lat).toFixed(4)).join(',');
         const lons = coordinates.map(c => Number(c.lon).toFixed(4)).join(',');
 
-        const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lats}&longitude=${lons}&hourly=pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,european_aqi&timezone=GMT&past_days=7&forecast_days=4`;
+        const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lats}&longitude=${lons}&hourly=pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,european_aqi&timezone=GMT&past_days=8&forecast_days=5`;
 
         const response = await axios.get(url, { timeout: 2000 });
         return response.data;
@@ -77,7 +77,7 @@ async function fetchBatchAirQuality(coordinates) {
         const lats = chunk.map(c => Number(c.lat).toFixed(4)).join(',');
         const lons = chunk.map(c => Number(c.lon).toFixed(4)).join(',');
 
-        const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lats}&longitude=${lons}&hourly=pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,european_aqi&timezone=GMT&past_days=7&forecast_days=4`;
+        const url = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lats}&longitude=${lons}&hourly=pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone,european_aqi&timezone=GMT&past_days=8&forecast_days=5`;
 
         let response;
         try {
