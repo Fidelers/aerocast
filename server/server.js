@@ -76,10 +76,12 @@ app.get('/ping', (req, res) => {
     res.json({ message: 'Бэкенд на связи!' });
 });
 
-//Раздача фронта как статики
+//Раздача фронта как статики для VPS
 const path = require('path');
 const fs = require('fs');
-const distPath = path.join(__dirname, '..', 'app', 'dist');
+const distPath = process.env.FRONTEND_DIST_PATH
+    ? path.resolve(process.env.FRONTEND_DIST_PATH)
+    : path.join(__dirname, '..', 'frontend', 'dist');
 app.use(express.static(distPath));
 
 // SPA fallback (Express 5): все не-API GET-маршруты отдают index.html
