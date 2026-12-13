@@ -160,10 +160,10 @@ function isPrivateIp(ip) {
 // Публичный IP клиента (важно, если бекенд развёрнут отдельно от пользователя).
 // Для локальной сети/прокси вернём пустую строку — тогда геолокация пойдёт по IP сервера.
 function getClientIp(req) {
-    const forwarded = req?.headers?.['x-forwarded-for'];
-    const candidate = normalizeIp(forwarded)
-        || normalizeIp(req?.ip)
-        || normalizeIp(req?.socket?.remoteAddress);
+    const directIp = normalizeIp(req?.ip) || normalizeIp(req?.socket?.remoteAddress);
+    // Доверяем X-Forwarded-For только если Express сам не предоставил req.ip/socket (например, в unit-моках)
+    // или если включен trust proxy (в этом случае req.ip уже содержит клиентский IP).
+    const candidate = directIp || normalizeIp(req?.headers?.['x-forwarded-for']);
 
     if (!candidate || net.isIP(candidate) === 0) {
         return '';

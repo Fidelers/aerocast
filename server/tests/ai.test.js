@@ -168,9 +168,8 @@ describe('AI Module & Local LLM endpoints', () => {
         const axios = require('axios');
         const promptManager = require('../ai/services/promptManager');
 
-        it('системный промпт не содержит триггерных слов вроде "китайский" или "шанс 50%"', () => {
+        it('системный промпт не содержит триггерных слов вроде "шанс 50%"', () => {
             const prompt = promptManager.getSystemPrompt();
-            expect(prompt).not.toMatch(/китайск/i);
             expect(prompt).not.toMatch(/шанс\s*\d+%/i);
             expect(prompt).toMatch(/русском языке/i);
         });

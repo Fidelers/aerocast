@@ -25,7 +25,24 @@ if (process.env.TRUST_PROXY) {
 }
 
 app.disable('x-powered-by');
-app.use(helmet({ contentSecurityPolicy: false, referrerPolicy: { policy: 'strict-origin-when-cross-origin' } }));
+app.use(helmet({
+    contentSecurityPolicy: {
+        directives: {
+            defaultSrc: ["'self'"],
+            scriptSrc: ["'self'"],
+            styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+            fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
+            imgSrc: ["'self'", 'data:', 'blob:', 'https://*.tile.openstreetmap.org', 'https://server.arcgisonline.com'],
+            connectSrc: ["'self'", 'https://ipwho.is', 'https://ipapi.co', 'https://*.tile.openstreetmap.org', 'https://server.arcgisonline.com'],
+            workerSrc: ["'self'", 'blob:'],
+            objectSrc: ["'none'"],
+            baseUri: ["'self'"],
+            frameAncestors: ["'self'"],
+            upgradeInsecureRequests: null
+        }
+    },
+    referrerPolicy: { policy: 'strict-origin-when-cross-origin' }
+}));
 
 const rawOrigins = [
     process.env.FRONTEND_URL,
@@ -49,11 +66,16 @@ app.use(cors({
     }
 }));
 
+const rateLimitHandler = (req, res) => {
+    res.status(429).json({ error: 'Too many requests, please try again later.' });
+};
+
 const apiLimiter = rateLimit({
     windowMs: 60 * 1000,
     max: 300,
     standardHeaders: true,
     legacyHeaders: false,
+    handler: rateLimitHandler,
     skip: () => process.env.NODE_ENV === 'test'
 });
 
@@ -62,6 +84,7 @@ const aiLimiter = rateLimit({
     max: 30,
     standardHeaders: true,
     legacyHeaders: false,
+    handler: rateLimitHandler,
     skip: () => process.env.NODE_ENV === 'test'
 });
 
@@ -82,7 +105,13 @@ const fs = require('fs');
 const distPath = process.env.FRONTEND_DIST_PATH
     ? path.resolve(process.env.FRONTEND_DIST_PATH)
     : path.join(__dirname, '..', 'frontend', 'dist');
+app.use('/assets', express.static(path.join(distPath, 'assets'), { maxAge: '1y', immutable: true }));
 app.use(express.static(distPath));
+
+// Неизвестные /api/* маршруты не должны попадать в SPA-фолбэк
+app.use('/api', (req, res) => {
+    res.status(404).json({ error: 'Endpoint not found' });
+});
 
 // SPA fallback (Express 5): все не-API GET-маршруты отдают index.html
 app.get('/{*splat}', (req, res) => {
@@ -104,6 +133,9 @@ app.use((err, req, res, next) => {
     }
     if (err.type === 'entity.too.large' || err.status === 413) {
         return res.status(413).json({ error: 'Payload too large' });
+    }
+    if (err.type === 'entity.parse.failed' || err.status === 400) {
+        return res.status(400).json({ error: 'Invalid JSON payload' });
     }
     console.error('Unhandled server error:', err.message || err);
     res.status(500).json({ error: 'Internal server error' });

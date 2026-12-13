@@ -659,6 +659,22 @@ describe('canvasFieldRenderer (Попиксельный рендерер цве�
             clipCanvasToPolygons(mainCtx, polygons, [0, 0, 1, 1], 2, 2);
             expect(mainCtx.drawImage).toHaveBeenCalled();
 
+            // Пустой массив полигонов -> null mask
+            clipCanvasToPolygons(mainCtx, [], [0, 0, 1, 1], 2, 2);
+
+            // val <= firstAqi в Uint32Array (val = -5) и в скалярном fallback (val = -5)
+            const u32Ctx = {
+                createImageData: vi.fn(() => ({ data: new Uint8ClampedArray(16) })),
+                putImageData: vi.fn()
+            };
+            renderFieldToCanvas({ width: 2, height: 2, getContext: () => u32Ctx }, new Float32Array([-5, 50, 500, 10]), [0, 0, 1, 1], { width: 2, height: 2 });
+
+            const scalarCtx = {
+                createImageData: vi.fn(() => ({ data: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] })),
+                putImageData: vi.fn()
+            };
+            renderFieldToCanvas({ width: 2, height: 2, getContext: () => scalarCtx }, new Float32Array([-5, 50, 500, 10]), [0, 0, 1, 1], { width: 2, height: 2 });
+
             vi.restoreAllMocks();
         });
     });

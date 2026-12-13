@@ -388,5 +388,14 @@ describe('Russian-only language enforcement', () => {
                 process.env.JEV_ENABLED = prevJev;
             }
         });
+
+        it('детектирует одиночные иностранные слова и пары латинских слов в ответе и во вводе', () => {
+            expect(languageGuard.isRussianOnlyReply('Привет résumé')).toBe(false);
+            expect(languageGuard.isRussianOnlyReply('Привет hello')).toBe(false);
+            expect(languageGuard.isForeignLanguageInput('Привет hello world')).toBe(true);
+            expect(languageGuard.isForeignLanguageInput('Привет café')).toBe(true);
+            expect(languageGuard.isForeignLanguageInput('Привет résumé')).toBe(true);
+            expect(languageGuard.isForeignLanguageInput('Привет hello')).toBe(true);
+        });
     });
 });

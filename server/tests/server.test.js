@@ -29,10 +29,42 @@ describe('Server: Root configuration', () => {
     });
 
     describe('404 Not Found', () => {
-        it('должен возвращать JSON 404 для неизвестных маршрутов', async () => {
-            const res = await request(app).get('/unknown-random-path');
+        it('должен возвращать JSON 404 для неизвестных /api/* маршрутов', async () => {
+            const res = await request(app).get('/api/unknown-random-path');
             expect(res.status).toBe(404);
             expect(res.body).toEqual({ error: 'Endpoint not found' });
+        });
+
+        it('должен возвращать JSON 404 для неизвестных non-GET маршрутов', async () => {
+            const res = await request(app).post('/unknown-random-path');
+            expect(res.status).toBe(404);
+            expect(res.body).toEqual({ error: 'Endpoint not found' });
+        });
+
+        it('должен возвращать 503 в SPA-фолбэке, если frontend/dist/index.html отсутствует', async () => {
+            const fs = require('fs');
+            const existsSpy = jest.spyOn(fs, 'existsSync').mockReturnValueOnce(false);
+
+            const res = await request(app).get('/unknown-spa-route');
+            expect(res.status).toBe(503);
+            expect(res.body).toEqual({ error: 'Frontend not built: frontend/dist missing' });
+
+            existsSpy.mockRestore();
+        });
+
+        it('должен отдавать index.html в SPA-фолбэке, если frontend/dist/index.html существует', async () => {
+            const fs = require('fs');
+            const existsSpy = jest.spyOn(fs, 'existsSync').mockReturnValueOnce(true);
+            const sendFileSpy = jest.spyOn(require('express').response, 'sendFile').mockImplementationOnce(function () {
+                return this.status(200).send('<html>SPA</html>');
+            });
+
+            const res = await request(app).get('/unknown-spa-route');
+            expect(res.status).toBe(200);
+            expect(res.text).toBe('<html>SPA</html>');
+
+            existsSpy.mockRestore();
+            sendFileSpy.mockRestore();
         });
     });
 
@@ -92,18 +124,14 @@ describe('Server: Root configuration', () => {
     });
 
     describe('Global Error Handler', () => {
-        it('должен перехватывать синтаксические ошибки JSON парсера и отдавать 500', async () => {
+        it('должен перехватывать синтаксические ошибки JSON парсера и отдавать 400', async () => {
             const res = await request(app)
                 .post('/ping')
                 .set('Content-Type', 'application/json')
                 .send('{"badJson:');
 
-            expect(res.status).toBe(500);
-            expect(res.body).toEqual({ error: 'Internal server error' });
-            expect(consoleErrorSpy).toHaveBeenCalledWith(
-                'Unhandled server error:',
-                expect.stringContaining('JSON')
-            );
+            expect(res.status).toBe(400);
+            expect(res.body).toEqual({ error: 'Invalid JSON payload' });
         });
 
         it('должен возвращать 413 при превышении лимита размера JSON тела (>256kb)', async () => {
@@ -171,7 +199,11 @@ describe('Server: Root configuration', () => {
                 expect(freshApp).toBeDefined();
             } finally {
                 jest.dontMock('dotenv');
-                process.env.PORT = originalPort;
+                if (originalPort === undefined) {
+                    delete process.env.PORT;
+                } else {
+                    process.env.PORT = originalPort;
+                }
             }
         });
 
@@ -426,6 +458,51 @@ describe('Server: Root configuration', () => {
             await app.stopServer();
             listenSpy.mockRestore();
             processOnSpy.mockRestore();
+        });
+    });
+
+    describe('Security & Rate Limit configuration', () => {
+        it('должен настраивать trust proxy при TRUST_PROXY=true и кастомном значении', () => {
+            const origTrust = process.env.TRUST_PROXY;
+            try {
+                process.env.TRUST_PROXY = 'true';
+                jest.resetModules();
+                const appTrue = require('../server');
+                expect(appTrue.get('trust proxy')).toBe(1);
+
+                process.env.TRUST_PROXY = 'loopback';
+                jest.resetModules();
+                const appCustom = require('../server');
+                expect(appCustom.get('trust proxy')).toBe('loopback');
+            } finally {
+                if (origTrust === undefined) delete process.env.TRUST_PROXY;
+                else process.env.TRUST_PROXY = origTrust;
+            }
+        });
+
+        it('должен возвращать JSON 429 при срабатывании rate limit', async () => {
+            const origEnv = process.env.NODE_ENV;
+            let rateLimitedApp;
+            try {
+                process.env.NODE_ENV = 'production';
+                jest.isolateModules(() => {
+                    jest.doMock('express-rate-limit', () => {
+                        return (opts) => (req, res, next) => opts.handler(req, res, next);
+                    });
+                    rateLimitedApp = require('../server');
+                });
+
+                const res = await request(rateLimitedApp).get('/api/unknown');
+                expect(res.status).toBe(429);
+                expect(res.body).toEqual({ error: 'Too many requests, please try again later.' });
+
+                const aiRes = await request(rateLimitedApp).post('/api/ai/chat').send({ message: 'hi' });
+                expect(aiRes.status).toBe(429);
+                expect(aiRes.body).toEqual({ error: 'Too many requests, please try again later.' });
+            } finally {
+                process.env.NODE_ENV = origEnv;
+                jest.dontMock('express-rate-limit');
+            }
         });
     });
 });

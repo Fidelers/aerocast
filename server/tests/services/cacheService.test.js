@@ -248,12 +248,18 @@ describe('Service: cacheService', () => {
             const cached = await cacheService.getCache('ro_key');
             expect(cached).toEqual({ aqi: 39 });
 
+            const cachedUncached = await cacheService.getCache('ro_key_miss');
+            expect(cachedUncached).toBeNull();
+
             roDb.get.mockResolvedValueOnce(undefined);
             const stats = await cacheService.getCacheStats();
             expect(stats.entries).toBeGreaterThanOrEqual(1);
 
             const cleared = await cacheService.clear('ro_key');
             expect(cleared).toBe(1);
+
+            const clearedAll = await cacheService.clear();
+            expect(clearedAll).toBeGreaterThanOrEqual(0);
             warnSpy.mockRestore();
         });
     });

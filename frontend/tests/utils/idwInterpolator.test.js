@@ -557,6 +557,19 @@ describe('idwInterpolator (Математическая модель IDW)', () =
             const large0 = interpolateGrid(densePts, 100, 100, bbox, { timeIndex: 0, useMercator: false });
             const large1 = interpolateGrid(densePts, 100, 100, bbox, { timeIndex: 1, useMercator: false });
             expect(large1[5000]).toBeGreaterThan(large0[5000]);
+
+            // Превышение MAX_CACHED_WEIGHT_PAIRS (> 2_500_000 пар) -> отмена кэша весов без падения
+            const manyPts = Array.from({ length: 120 }, (_, idx) => ({
+                lat: 55 + (idx % 10) * 0.05,
+                lon: 37 + Math.floor(idx / 10) * 0.05,
+                european_aqi: [30]
+            }));
+            const hugeGrid = interpolateGrid(manyPts, 200, 200, [36.5, 54.5, 38.0, 56.0], {
+                timeIndex: 0,
+                useMercator: false,
+                maxRadius: 10
+            });
+            expect(hugeGrid.length).toBe(40000);
         });
     });
 });

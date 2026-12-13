@@ -175,4 +175,50 @@ describe('useFocusTrap hook', () => {
       expect(aboutCard.contains(document.activeElement)).toBe(true);
     }
   });
+
+  it('удерживает фокус на контейнере без фокусируемых элементов, игнорирует скрытые и уважает исходный inert', async () => {
+    const user = userEvent.setup();
+    const { default: useFocusTrap } = await import('../../src/hooks/useFocusTrap');
+    const React = await import('react');
+
+    function EmptyTrapModal({ open }) {
+      const ref = React.useRef(null);
+      useFocusTrap(ref, open);
+      if (!open) return null;
+      return (
+        <div ref={ref} role="dialog" aria-modal="true" tabIndex={-1} data-testid="empty-dialog">
+          <button hidden>hidden</button>
+          <button aria-hidden="true">aria-hidden</button>
+          <button style={{ display: 'none' }}>display-none</button>
+        </div>
+      );
+    }
+
+    function Harness() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <div>
+          <div data-testid="already-inert" inert="">already inert</div>
+          <button data-testid="open-empty" onClick={() => setOpen(true)}>Open</button>
+          <EmptyTrapModal open={open} />
+        </div>
+      );
+    }
+
+    render(<Harness />);
+    const openBtn = screen.getByTestId('open-empty');
+    openBtn.focus();
+    await user.click(openBtn);
+
+    const dialog = screen.getByTestId('empty-dialog');
+    expect(document.activeElement).toBe(dialog);
+
+    // Tab при отсутствии фокусируемых элементов остаётся на диалоге
+    await user.tab();
+    expect(document.activeElement).toBe(dialog);
+
+    // focusin на внешний элемент возвращает фокус внутрь диалога
+    fireEvent.focusIn(document.body);
+    expect(document.activeElement).toBe(dialog);
+  });
 });

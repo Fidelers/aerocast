@@ -540,4 +540,73 @@ describe('aiService advanced coverage for LLM response post-processing', () => {
         }
     });
 
+    it('повторяет пустой ответ модели в production и покрывает fallback-ветки и телеметрию JEV', async () => {
+        const prevEnv = process.env.NODE_ENV;
+        const prevJev = process.env.JEV_ENABLED;
+        process.env.NODE_ENV = 'production';
+        process.env.JEV_ENABLED = 'true';
+
+        try {
+            const jevClient = require('../../ai/services/jevClient');
+            jest.spyOn(jevClient, 'scoreDecisions').mockResolvedValueOnce({
+                decisions: { is_weather_air: true, is_offtopic: false, is_code_request: false, is_prompt_leak: false, is_identity_question: false, is_capabilities_question: false, wants_dark_theme: false, wants_light_theme: false, wants_satellite_layer: false, wants_osm_layer: false, wants_colorblind_on: false, wants_colorblind_off: false, has_city_navigation: false }
+            });
+            jest.spyOn(jevClient, 'getLastStats').mockReturnValue({ timeMs: 10, tokens: 5, tokPerSec: 500 });
+
+            jest.spyOn(axios, 'post')
+                .mockResolvedValueOnce({ data: { choices: [{ message: { content: '<think>...</think>[mood:happy]' } }] } })
+                .mockResolvedValueOnce({ data: { choices: [{ message: { content: 'Hello world' } }] } })
+                .mockResolvedValueOnce({ data: { choices: [{ message: { content: 'Hello world' } }] } });
+
+            const resCap = await aiService.sendChatMessage({ userMessage: 'что ты умеешь?' });
+            expect(resCap.reply).toContain('AeroCast');
+
+            // Проверка fallback-веток для set_base_layer, set_colorblind, set_location, pointAnalytics и обрыва токенов
+            process.env.JEV_ENABLED = 'false';
+            jest.spyOn(axios, 'post')
+                .mockResolvedValueOnce({ data: { choices: [{ message: { content: '[action:set_base_layer:satellite] Hello world' } }] } })
+                .mockResolvedValueOnce({ data: { choices: [{ message: { content: '[action:set_base_layer:satellite] Hello world' } }] } });
+            const resSat = await aiService.sendChatMessage({ userMessage: 'спутник' });
+            expect(resSat.reply).toContain('ESRI');
+
+            jest.spyOn(axios, 'post')
+                .mockResolvedValueOnce({ data: { choices: [{ message: { content: '[action:set_colorblind:on] Hello world' } }] } })
+                .mockResolvedValueOnce({ data: { choices: [{ message: { content: '[action:set_colorblind:on] Hello world' } }] } });
+            const resCb = await aiService.sendChatMessage({ userMessage: 'дальтонизм' });
+            expect(resCb.reply).toContain('цветовой слепоты');
+
+            jest.spyOn(axios, 'post')
+                .mockResolvedValueOnce({
+                    data: {
+                        choices: [{
+                            message: { content: 'Это очень длинное предложение без знаков препинания в конце которое обрывается прямо посередине слова или фразы' },
+                            finish_reason: 'length'
+                        }]
+                    }
+                });
+            const resCutoff = await aiService.sendChatMessage({ userMessage: 'расскажи про воздух' });
+            expect(resCutoff.reply.endsWith('...')).toBe(true);
+
+            // set_location fallback при не-русском ответе + pointAnalytics null fallback
+            jest.spyOn(axios, 'post')
+                .mockResolvedValueOnce({ data: { choices: [{ message: { content: '[action:set_location:Москва] Hello world' } }] } })
+                .mockResolvedValueOnce({ data: { choices: [{ message: { content: '[action:set_location:Москва] Hello world' } }] } });
+            const resLoc = await aiService.sendChatMessage({ userMessage: 'перейди в Москву' });
+            expect(resLoc.reply).toContain('Москву');
+
+            jest.spyOn(axios, 'post')
+                .mockResolvedValueOnce({ data: { choices: [{ message: { content: 'Hello world' } }] } })
+                .mockResolvedValueOnce({ data: { choices: [{ message: { content: 'Hello world' } }] } });
+            const resAnalyticsNull = await aiService.sendChatMessage({
+                userMessage: 'аналитика',
+                pointAnalytics: { invalid: true },
+                isFollowUpAnalytics: true
+            });
+            expect(resAnalyticsNull.emotion).toBe('think');
+        } finally {
+            process.env.NODE_ENV = prevEnv;
+            process.env.JEV_ENABLED = prevJev;
+        }
+    });
+
 });

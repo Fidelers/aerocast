@@ -648,17 +648,24 @@ describe('CitySearch component', () => {
         expect(items[0].getAttribute('aria-selected')).toBe('true');
         expect(items[1].getAttribute('aria-selected')).toBe('false');
 
+        // Escape закрывает список, но сохраняет результаты; ArrowDown снова открывает и выделяет 0-й элемент
+        fireEvent.keyDown(input, { key: 'Escape' });
+        expect(screen.queryByTestId('city-search-dropdown')).toBeNull();
+        fireEvent.keyDown(input, { key: 'ArrowDown' });
+        expect(screen.getByTestId('city-search-dropdown')).not.toBeNull();
+        expect(screen.getAllByRole('option')[0].getAttribute('aria-selected')).toBe('true');
+
         // ArrowDown -> второй пункт
         fireEvent.keyDown(input, { key: 'ArrowDown' });
-        expect(items[1].getAttribute('aria-selected')).toBe('true');
+        expect(screen.getAllByRole('option')[1].getAttribute('aria-selected')).toBe('true');
 
         // ArrowDown на последнем пункте -> зацикливается на первый
         fireEvent.keyDown(input, { key: 'ArrowDown' });
-        expect(items[0].getAttribute('aria-selected')).toBe('true');
+        expect(screen.getAllByRole('option')[0].getAttribute('aria-selected')).toBe('true');
 
         // ArrowUp на первом -> возвращается на последний
         fireEvent.keyDown(input, { key: 'ArrowUp' });
-        expect(items[1].getAttribute('aria-selected')).toBe('true');
+        expect(screen.getAllByRole('option')[1].getAttribute('aria-selected')).toBe('true');
 
         // Enter выбирает подсвеченный второй город
         fireEvent.keyDown(input, { key: 'Enter' });

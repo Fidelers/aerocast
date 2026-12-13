@@ -21,15 +21,16 @@ function sanitizeHistory(rawHistory) {
 }
 
 async function handleChat(req, res) {
-    const ctx = (req.body.appContext && typeof req.body.appContext === 'object') ? req.body.appContext : {};
-    const message = req.body.message;
-    const history = req.body.history !== undefined ? req.body.history : ctx.history;
-    const currentLayer = req.body.currentLayer || ctx.currentLayer;
-    const isColorBlind = req.body.isColorBlind !== undefined ? req.body.isColorBlind : ctx.isColorBlind;
-    const colorBlindType = req.body.colorBlindType || ctx.colorBlindType;
-    const theme = req.body.theme || ctx.theme;
-    const pointAnalytics = req.body.pointAnalytics || ctx.pointAnalytics;
-    const isFollowUpAnalytics = req.body.isFollowUpAnalytics !== undefined ? req.body.isFollowUpAnalytics : ctx.isFollowUpAnalytics;
+    const body = (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) ? req.body : {};
+    const ctx = (body.appContext && typeof body.appContext === 'object') ? body.appContext : {};
+    const message = body.message;
+    const history = body.history !== undefined ? body.history : ctx.history;
+    const currentLayer = body.currentLayer || ctx.currentLayer;
+    const isColorBlind = body.isColorBlind !== undefined ? body.isColorBlind : ctx.isColorBlind;
+    const colorBlindType = body.colorBlindType || ctx.colorBlindType;
+    const theme = body.theme || ctx.theme;
+    const pointAnalytics = body.pointAnalytics || ctx.pointAnalytics;
+    const isFollowUpAnalytics = body.isFollowUpAnalytics !== undefined ? body.isFollowUpAnalytics : ctx.isFollowUpAnalytics;
 
     if (!message || typeof message !== 'string' || !message.trim()) {
         return res.status(400).json({ error: 'Поле message обязательно и не должно быть пустым.' });
@@ -68,7 +69,8 @@ async function handleChat(req, res) {
 }
 
 async function handleTranscribe(req, res) {
-    const { audio, mimeType } = req.body;
+    const body = (req.body && typeof req.body === 'object' && !Array.isArray(req.body)) ? req.body : {};
+    const { audio, mimeType } = body;
 
     if (!audio || typeof audio !== 'string' || !audio.trim()) {
         return res.status(400).json({ error: 'Поле audio обязательно и должно содержать base64-строку.' });

@@ -6,14 +6,14 @@
 
 **Геоинформационная веб-платформа экологического мониторинга, предиктивного анализа и визуализации качества атмосферного воздуха на 11 дней с двухконтурным локальным искусственным интеллектом (System 1 + System 2)**
 
-[![React 19](https://img.shields.io/badge/Frontend-React%2019%20%7C%20Vite%208-61dafb?style=flat-square&logo=react)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/frontend/package.json)
-[![MapLibre GL 6](https://img.shields.io/badge/Map-MapLibre%20GL%206-396afc?style=flat-square&logo=maplibre)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/frontend/src/components/MapComponent.jsx)
-[![Express 5](https://img.shields.io/badge/Backend-Express%205%20%7C%20Node.js%2020+-339933?style=flat-square&logo=node.js)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/package.json)
-[![SQLite WAL](https://img.shields.io/badge/Database-SQLite%203%20(WAL)-003b57?style=flat-square&logo=sqlite)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/config/db.js)
-[![Tests Passing](https://img.shields.io/badge/Tests-1%20523%20Unit%20%2B%20311%20AI%20E2E%20%2B%2037%20UI%20E2E-success?style=flat-square&logo=jest)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/tests)
-[![Code Coverage](https://img.shields.io/badge/Coverage-99.7%25%20Backend%20%7C%2099.4%25%20Frontend-brightgreen?style=flat-square)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/tests)
-[![AI Architecture](https://img.shields.io/badge/Dual--Circuit%20AI-System%201%20%2B%20System%202-7928ca?style=flat-square&logo=openai)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/ai)
-[![License: ISC](https://img.shields.io/badge/License-ISC-blue?style=flat-square)](file:///c:/Users/Administrator/Documents/GitHub/aerocast/README.md#-%D0%BB%D0%B8%D1%86%D0%B5%D0%BD%D0%B7%D0%B8%D1%8F)
+[![React 19](https://img.shields.io/badge/Frontend-React%2019%20%7C%20Vite%208-61dafb?style=flat-square&logo=react)](./frontend/package.json)
+[![MapLibre GL 6](https://img.shields.io/badge/Map-MapLibre%20GL%206-396afc?style=flat-square&logo=maplibre)](./frontend/src/components/MapComponent.jsx)
+[![Express 5](https://img.shields.io/badge/Backend-Express%205%20%7C%20Node.js%2020+-339933?style=flat-square&logo=node.js)](./server/package.json)
+[![SQLite WAL](https://img.shields.io/badge/Database-SQLite%203%20(WAL)-003b57?style=flat-square&logo=sqlite)](./server/config/db.js)
+[![Tests Passing](https://img.shields.io/badge/Tests-1%20567%20Unit%20%2B%20311%20AI%20E2E%20%2B%2037%20UI%20E2E-success?style=flat-square&logo=jest)](./server/tests)
+[![Code Coverage](https://img.shields.io/badge/Coverage-99.1%25%20Backend%20%7C%2099.2%25%20Frontend-brightgreen?style=flat-square)](./server/tests)
+[![AI Architecture](https://img.shields.io/badge/Dual--Circuit%20AI-System%201%20%2B%20System%202-7928ca?style=flat-square&logo=openai)](./server/ai)
+[![License: ISC](https://img.shields.io/badge/License-ISC-blue?style=flat-square)](#12-авторство-команда-разработки-и-лицензия)
 
 [Быстрый старт](#-быстрый-старт) • [Руководство пользователя](#-руководство-пользователя) • [Архитектура и модули](#-архитектура-системы-и-правила-работы-с-модулями) • [API Справочник](#-справочник-rest-api) • [Тестирование (TDD)](#-тестирование-и-методология-tdd)
 
@@ -58,7 +58,7 @@
 - **Картографический движок MapLibre GL 6 (WebGL):** аппаратный рендеринг векторных и растровых карт (OpenStreetMap и ESRI Satellite) с наложением растрового поля интерполяции концентраций методом обратно взвешенных расстояний (IDW) и маскированием строго по полигонам государственной границы РФ 2026 года с непрерывным отображением Чукотки через 180° антимеридиан.
 - **Инклюзивность и доступность:** Светлая/Тёмная темы, 4 палитры для людей с нарушениями цветовосприятия (*Okabe-Ito, Дейтеранопия, Протанопия, Тританопия*), распознавание речи (STT Web Speech API / Whisper) и озвучивание ответов (TTS).
 - **Экспорт аналитики:** выгрузка данных в CSV (с кодировкой UTF-8 BOM для Microsoft Excel), структурированный JSON со сводной статистикой и генерация PNG-графиков динамики высокого разрешения.
-- **Надежность, безопасность и скорость:** усиленный серверный контур (`helmet`, `express-rate-limit`, санитизация промптов и кеша, опциональный `ADMIN_API_KEY`, non-root Docker), ускоренный стек (L1-кэширование в памяти + `gzip` + `ETag 304`, кэширование весов IDW, KV-кэш промпта и `-fa on`/`-ctk q8_0 -ctv q8_0`/`--ctx-size 12288`/`-np 1` для Gemma 4 и `JEV_WORKERS=1` для компактной работы в 6 ГБ VRAM), **1 523 автоматизированных unit- и интеграционных теста** (542 бэкенд с покрытием **99.66% Stmts / 99.05% Branch / 99.40% Funcs / 99.79% Lines** + 981 фронтенд с покрытием **99.37% Stmts / 99.24% Branch / 100% Funcs / 99.61% Lines**), **311 сквозных E2E-сценариев ИИ** (`JEV`, `Gemma`, `Guardrails`) и **37 браузерных UI E2E-тестов** на **Python + pytest + Selenium** ([QA Automation](file:///c:/Users/Administrator/Documents/GitHub/aerocast/QA%20Automation)).
+- **Надежность, безопасность и скорость:** усиленный серверный контур (`helmet` с CSP, `express-rate-limit` с JSON-ответом `429`, единый JSON-обработчик `400`/`404`/`413`, защита геолокации от спуфинга `X-Forwarded-For` без `trust proxy`, санитизация промптов и кеша, опциональный `ADMIN_API_KEY`, non-root Docker), ускоренный стек (L1-кэширование в памяти + `gzip` для grid-ответов + `immutable`-кэш `/assets/*` + `ETag 304`, кэширование весов IDW, KV-кэш промпта и `-fa on`/`-ctk q8_0 -ctv q8_0`/`--ctx-size 16384`/`-np 1` для Gemma 4 и `JEV_WORKERS=1` для компактной работы в 6 ГБ VRAM), **1 567 автоматизированных unit- и интеграционных тестов** (573 бэкенд с покрытием **99.11% Stmts / 97.34% Branch / 100% Funcs / 99.22% Lines** + 994 фронтенд с покрытием **99.22% Stmts / 98.61% Branch / 99.84% Funcs / 99.60% Lines**), **311 сквозных E2E-сценариев ИИ** (`JEV`, `Gemma`, `Guardrails`) и **37 браузерных UI E2E-тестов** на **Python + pytest + Selenium** ([QA Automation](./QA%20Automation)).
 
 **Разработка:** команда студентов факультета информатики, математики и экономики КГПИ КемГУ (г. Новокузнецк) под руководством **Николаева Артёма Дмитриевича** (автор проекта, ведущий Fullstack-разработчик и архитектор).
 
@@ -76,7 +76,7 @@
 | **System 1 AI** | **Jev-Style-0.8B-Decision-v3** (C++ libllama + FastAPI) | Считывание логитов за 15–35 мс, Guardrails, переключение UI |
 | **System 2 AI** | **Gemma-4-E2B-it-Q4_K_M** (`llama-server` CUDA) | Локальная рассуждающая LLM, метеоаналитика, маскот Ая |
 | **Внешние API** | **Open-Meteo Air Quality** + **OpenWeatherMap** | Основной и резервный каскад источников метеоданных |
-| **Тестирование** | **Vitest 5**, **Jest 30**, **Supertest 7**, **E2E Eval Suite**, **Selenium 4 + pytest** | 1 523 unit-теста (981 фронтенд, 542 бэкенд) + 311 E2E-сценариев ИИ + 37 браузерных UI E2E-тестов (Chrome, POM) |
+| **Тестирование** | **Vitest 5**, **Jest 30**, **Supertest 7**, **E2E Eval Suite**, **Selenium 4 + pytest** | 1 567 unit-тестов (994 фронтенд, 573 бэкенд) + 311 E2E-сценариев ИИ + 37 браузерных UI E2E-тестов (Chrome, POM) |
 | **Инфраструктура** | **Docker**, **Docker Compose**, PowerShell / Bash CLI | Контейнеризация и оркестрация стека, GPU passthrough (CDI/CUDA) |
 
 ---
@@ -103,7 +103,7 @@ aerocast/
 │   │   │   └── AiChat/
 │   │   │       ├── AiChatModal.jsx         # Окно диалога с Аей, голосовой ввод, ролевые команды
 │   │   │       └── AyaMascot.jsx           # Интерактивный Live2D/Canvas маскот чистого воздуха
-│   │   ├── hooks/                          # Пользовательские хуки (useAirGrid.js)
+│   │   ├── hooks/                          # Пользовательские хуки (useAirGrid.js, useFocusTrap.js)
 │   │   ├── styles/                         # Стили компонентов, глобальные CSS переменные и темы
 │   │   ├── utils/
 │   │   │   ├── canvasFieldRenderer.js      # Отрисовка цветового градиента поля на Canvas
@@ -114,7 +114,7 @@ aerocast/
 │   │   │   └── timeUtils.js                # Синхронизация времени ISO-8601 (перевод из UTC в пояс пользователя)
 │   │   ├── App.jsx                         # Корневой координатор состояния и окон
 │   │   └── types.js                        # Шкала EAQI, градации уровней, палитры цветовой слепоты
-│   ├── tests/                              # 41 файл тестов Vitest (981 тест, 100% PASS, 99.37% Stmts Coverage)
+│   ├── tests/                              # 42 файла тестов Vitest (994 теста, 100% PASS, 99.22% Stmts / 99.60% Lines)
 │   ├── vite.config.js
 │   └── package.json
 │
@@ -128,6 +128,7 @@ aerocast/
 │   │   │   ├── aiRouter.js                 # Маршрутизация запросов между System 1 и System 2
 │   │   │   ├── aiService.js                # Интеграция с llama-server, постобработка, fallback
 │   │   │   ├── jevClient.js                # HTTP-клиент к микросервису jev-service (FastAPI)
+│   │   │   ├── languageGuard.js            # Контроль русского языка и фильтрация иностранных вставок
 │   │   │   └── promptManager.js            # Ролевой промпт Аи, системный контекст, метеоанализ
 │   │   └── tests/                          # E2E Evaluation Suite (311 сценариев: 95 Jev + 160 Gemma + 56 Guardrails)
 │   ├── config/                             # db.js (SQLite WAL, индексы, миграции)
@@ -144,7 +145,7 @@ aerocast/
 │   │   ├── spatialCacheService.js          # Квантование координат (0.2°) и spatial-кэш сеток
 │   │   ├── timeUtils.js                    # Валидация и форматирование меток времени
 │   │   └── macroGridPoints550.json         # Координаты 550 опорных точек макро-сетки РФ
-│   ├── tests/                              # 25 тестовых сьютов Jest (542 теста, 100% PASS, 99.66% Stmts Coverage)
+│   ├── tests/                              # 26 тестовых сьютов Jest (573 теста, 100% PASS, 99.11% Stmts / 99.22% Lines)
 │   ├── .env.example                        # Образец конфигурационных переменных
 │   ├── Dockerfile                          # Контейнеризация бэкенда Express (non-root USER node)
 │   ├── server.js                           # Точка входа Express, Helmet, Rate-Limit, CORS, Graceful Shutdown
@@ -164,10 +165,10 @@ aerocast/
 │   ├── requirements.txt                    # Зависимости Python (selenium, pytest, pytest-html, requests)
 │   ├── run_tests.bat                       # Быстрый запуск UI E2E с генерацией HTML-отчета
 │   └── README.md                           # Документация по запуску Selenium-тестов
-├── SECRETS/                                # Полная научно-техническая база знаний проекта
 ├── docker-compose.yml                      # Оркестрация сервисов: server, jev-service, llama-server
 ├── launch.bat                              # Менеджер управления проектом для Windows (PowerShell/CMD)
 ├── launch.sh                               # Менеджер управления проектом для Linux / macOS (Bash)
+├── vps-tunnel.sh                           # SSH-туннель (autossh) для публикации локального порта 3000
 ├── info_LLM.md                             # Полное руководство по System 2 (Gemma 4 & Ая)
 ├── info_JEV.md                             # Полное руководство по System 1 (Jev-Style Logit Readout)
 └── README.md                               # Главная документация проекта
@@ -188,10 +189,10 @@ aerocast/
 
 ### Способ 1: AeroCast Control Manager (Рекомендуемый)
 
-В корне репозитория подготовлены скрипты [launch.bat](file:///c:/Users/Administrator/Documents/GitHub/aerocast/launch.bat) (Windows) и [launch.sh](file:///c:/Users/Administrator/Documents/GitHub/aerocast/launch.sh) (Linux / macOS), берущие на себя проверку зависимостей, сборку контейнеров и управление процессами.
+В корне репозитория подготовлены скрипты [launch.bat](./launch.bat) (Windows) и [launch.sh](./launch.sh) (Linux / macOS), берущие на себя проверку зависимостей, сборку контейнеров и управление процессами.
 
 #### 🎮 Интерактивное консольное меню:
-- **Windows:** просто дважды щелкните по [launch.bat](file:///c:/Users/Administrator/Documents/GitHub/aerocast/launch.bat) или выполните в консоли:
+- **Windows:** просто дважды щелкните по [launch.bat](./launch.bat) или выполните в консоли:
   ```cmd
   launch.bat
   ```
@@ -256,7 +257,7 @@ launch.bat stop-all
    >   Invoke-WebRequest -Uri "https://huggingface.co/lmstudio-community/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_K_M.gguf?download=true" -OutFile "models/gemma-4-E2B-it-Q4_K_M.gguf"
    >   ```
    >
-   > Подробные руководства по архитектуре моделей и расширенной конфигурации: **[info_JEV.md](file:///c:/Users/Administrator/Documents/GitHub/aerocast/info_JEV.md)** (System 1) и **[info_LLM.md](file:///c:/Users/Administrator/Documents/GitHub/aerocast/info_LLM.md)** (System 2).
+   > Подробные руководства по архитектуре моделей и расширенной конфигурации: **[info_JEV.md](./info_JEV.md)** (System 1) и **[info_LLM.md](./info_LLM.md)** (System 2).
 
 3. **Запустите контейнеры:**
    ```bash
@@ -404,7 +405,7 @@ flowchart TB
         end
         subgraph System2 ["System 2: Рассуждающий контур (2000–3500 мс)"]
             LlamaServ["llama-server (:8080 / llama.cpp CUDA)"]
-            GemmaCore["Gemma-4-E2B-it-Q4_K_M (Маскот Ая, контекст 12K)"]
+            GemmaCore["Gemma-4-E2B-it-Q4_K_M (Маскот Ая, контекст 16K)"]
         end
     end
 
@@ -455,7 +456,7 @@ flowchart TB
 > [!IMPORTANT]
 > При доработке подсистемы ИИ строго соблюдайте следующие архитектурные правила:
 
-1. **Добавление новых решений в System 1 ([decisionSchemas.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/ai/schemas/decisionSchemas.js)):**
+1. **Добавление новых решений в System 1 ([decisionSchemas.js](./server/ai/schemas/decisionSchemas.js)):**
    - Каждая новая схема решения добавляется в массив `DECISION_SPECS`.
    - Поле `ins` задает четкий направляющий вопрос на русском языке.
    - Объект `crit` содержит словарь уникальных ключей и исчерпывающих критериев выбора. Обязательно наличие нейтрального варианта `'none'`.
@@ -472,15 +473,15 @@ flowchart TB
          }
      }
      ```
-2. **Настройка арбитража и порогов в [aiRouter.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/ai/services/aiRouter.js):**
+2. **Настройка арбитража и порогов в [aiRouter.js](./server/ai/services/aiRouter.js):**
    - Порог уверенности для принятия решений System 1 зафиксирован на уровне `minConfidence = 0.70`.
    - Если пользователь задает вопросительные фразы (*«какие слои есть?», «что такое тританопия?»*), семантический фильтр `IS_INFORMATIONAL_QUESTION_START` блокирует прямое переключение UI и передает запрос в System 2 для подробного ответа.
    - Все прямые команды отката («верни как было», «сделай обратно карту») обрабатываются в `Уровне 0` мгновенно за 0 мс через регулярные выражения Revert Cache.
-3. **Инженерия системного промпта и защита от инъекций в [promptManager.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/ai/services/promptManager.js):**
+3. **Инженерия системного промпта и защита от инъекций в [promptManager.js](./server/ai/services/promptManager.js):**
    - Системный промпт маскота Аи собирается динамически из ролевого ядра (женский род, характер заботливой цундере, создатель: Николаев Артём, доменные знания о загрязнителях включая `SO₂` и источниках данных `Open-Meteo` / `OpenWeatherMap`) и динамического экологического контекста `formatPointAnalyticsContext(pointAnalytics)`.
    - Все текстовые и числовые поля контекста проходят санитизацию (`sanitizePromptText`, `formatPromptNumber`) перед подстановкой в системный промпт.
    - Не передавайте в промпт сырые массивы из сотен чисел! Используйте функции предварительной агрегации (вычисленный максимум архива с точной датой и временем, средний прогнозируемый индекс, ключевые загрязнители).
-4. **Конвейер постобработки и устойчивости в [aiService.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/ai/services/aiService.js) и [aiController.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/ai/controllers/aiController.js):**
+4. **Конвейер постобработки и устойчивости в [aiService.js](./server/ai/services/aiService.js) и [aiController.js](./server/ai/controllers/aiController.js):**
    - Контроллер ограничивает длину сообщения и элементов истории (до 4 000 символов, не более 20 сообщений истории), проверяет MIME-тип/размер аудио для транскрибации (лимит маршрута `10mb`, остальные JSON-маршруты — `256kb`) и не раскрывает внутренние URL в `GET /api/ai/status`.
    - Сервис выполняет 1 автоматический повторный запрос при пустой генерации модели (вне тестового окружения), фильтрует теги `[mood:...]`, `[action:...]`, `<think>`, нормализует женский род глаголов, обрезает текст по границе предложения и маскирует сетевые/внутренние ошибки.
 5. **Трехуровневый Graceful Degradation:**
@@ -502,14 +503,14 @@ AeroCast объединяет данные трех временных эпох 
 ```
 
 #### Правила работы с модулем аналитики:
-1. **Хранение и слияние архива ([historyService.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/services/historyService.js)):**
+1. **Хранение и слияние архива ([historyService.js](./server/services/historyService.js)):**
    - Таблица `air_quality_history` сохраняет почасовые замеры с привязкой к округленным координатам.
    - Запись сеток точек в базу выполняется **строго пакетами в рамках одной транзакции** (`BEGIN TRANSACTION` ... `COMMIT`). Построчная вставка запрещена из соображений производительности дисковой подсистемы.
    - Метод `mergeWithFresh(cachedData, lat, lon)` проверяет свежесть данных: если внешний API недоступен, недостающие часы архива аккуратно подмешиваются из локальной базы без дубликатов.
-2. **Синхронизация времени и часовые пояса ([timeUtils.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/services/timeUtils.js)):**
+2. **Синхронизация времени и часовые пояса ([timeUtils.js](./server/services/timeUtils.js)):**
    - Все временные метки нормализуются к формату ISO-8601 (`YYYY-MM-DDTHH:00`) в едином часовом поясе `UTC`; на клиенте они переводятся в часовой пояс браузера пользователя.
    - При смене даты на клиенте фронтенд автоматически выбирает ближайший валидный час и синхронизирует состояние графиков.
-3. **Модуль экспорта ([AnalyticsExportModal.jsx](file:///c:/Users/Administrator/Documents/GitHub/aerocast/frontend/src/components/AnalyticsExportModal.jsx) и [exportUtils.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/frontend/src/utils/exportUtils.js)):**
+3. **Модуль экспорта ([AnalyticsExportModal.jsx](./frontend/src/components/AnalyticsExportModal.jsx) и [exportUtils.js](./frontend/src/utils/exportUtils.js)):**
    - **CSV:** формируется строго с префиксом `\uFEFF` (UTF-8 Byte Order Mark). Без этой сигнатуры Microsoft Excel на русскоязычных Windows некорректно отображает кириллицу. В конце таблицы обязательна сводная строка агрегации (Мин / Макс / Среднее).
    - **PNG:** рендеринг векторных SVG-кривых графика на HTML5 Canvas выполняется с масштабированием `dpr = 2` для сохранения высокой четкости при печати. Включает заголовок локации, дату генерации, цветовую легенду и водяной знак AeroCast.
 
@@ -539,13 +540,13 @@ AeroCast объединяет данные трех временных эпох 
 ```
 
 #### Правила работы с источниками:
-1. **Основной источник ([primaryAirService.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/services/primaryAirService.js)):**
+1. **Основной источник ([primaryAirService.js](./server/services/primaryAirService.js)):**
    - Работает через бесплатный API **Open-Meteo Air Quality**. Не требует регистрации и API-ключей.
    - Запрашивает параметры: `pm10, pm2_5, carbon_monoxide, nitrogen_dioxide, sulphur_dioxide, ozone, dust, uv_index, european_aqi`.
-2. **Резервный источник ([backupAirService.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/services/backupAirService.js)):**
+2. **Резервный источник ([backupAirService.js](./server/services/backupAirService.js)):**
    - Использует **OpenWeatherMap Air Pollution API**. Требует действующий ключ `BACKUP_API_KEY` в `server/.env`.
    - *Важно:* OpenWeatherMap возвращает концентрации в других размерностях и не рассчитывает индекс EAQI. Функция `extractComponents` нормализует концентрации, а `aqiCalculator.calculateEAQI()` на лету рассчитывает субиндексы и интегральный индекс.
-3. **Пространственное квантование (Spatial Quantization) в [spatialCacheService.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/services/spatialCacheService.js):**
+3. **Пространственное квантование (Spatial Quantization) в [spatialCacheService.js](./server/services/spatialCacheService.js):**
    - Координаты запросов сетки квантуются с шагом `step = 0.2°` (≈ 15–22 км):
 
 $$
@@ -581,7 +582,7 @@ $$
 | **5** | **Очень плохо** | `81 – 100` | $50 - 75$ | $100 - 150$ | $230 - 340$ | $500 - 750$ | $240 - 380$ | $> 20000$ |
 | **6** | **Опасно** | `> 100` (до 150) | $> 75$ | $> 150$ | $> 340$ | $> 750$ | $> 380$ | Экстремально |
 
-#### Математика субиндексов ([aqiCalculator.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/services/aqiCalculator.js)):
+#### Математика субиндексов ([aqiCalculator.js](./server/services/aqiCalculator.js)):
 Внутри диапазона между пороговыми значениями применяется кусочно-линейная интерполяция:
 
 $$
@@ -600,10 +601,10 @@ $$
 
 #### Аппаратный WebGL-рендеринг MapLibre GL 6:
 В отличие от устаревшего Leaflet, выполняющего тяжелые расчеты в потоке DOM, MapLibre GL 6 переносит нагрузку на графический процессор через WebGL:
-- Конфигурация слоев карты описана в декларативном стиле [mapStyle.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/frontend/src/styles/mapStyle.js).
+- Конфигурация слоев карты описана в декларативном стиле [mapStyle.js](./frontend/src/styles/mapStyle.js).
 - Слой `map-marker` выступает якорным слоем z-index: растровый оверлей интерполяции всегда располагается под интерактивными маркерами станций.
 
-#### Математика IDW-интерполяции ([idwInterpolator.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/frontend/src/utils/idwInterpolator.js)):
+#### Математика IDW-интерполяции ([idwInterpolator.js](./frontend/src/utils/idwInterpolator.js)):
 Для построения непрерывной тепловой карты качества воздуха по 550 опорным точкам РФ используется метод обратно взвешенных расстояний (Inverse Distance Weighting):
 
 $$
@@ -626,7 +627,7 @@ $$
 y_{\text{mercator}} = \ln\left(\tan\left(\frac{\pi}{4} + \frac{\phi_{\text{rad}}}{2}\right)\right)
 $$
 
-#### Маска границ РФ 2026 года и сшивка Чукотки ([russiaBoundary2026.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/frontend/src/utils/russiaBoundary2026.js)):
+#### Маска границ РФ 2026 года и сшивка Чукотки ([russiaBoundary2026.js](./frontend/src/utils/russiaBoundary2026.js)):
 - Проверка принадлежности пикселя Canvas территории РФ выполняется алгоритмом **Ray-Casting** (`isPointInPolygon`). Точки в морях и за пределами границ остаются прозрачными.
 - Для восточных регионов Чукотки, пересекающих 180-й меридиан (переход в западное полушарие с отрицательными долготами), функция `normalizeBoundaryLongitudes` выполняет сшивку координат без разрыва полигонов.
 
@@ -638,7 +639,7 @@ $$
 
 ## ⚙️ Конфигурация окружения (`server/.env`)
 
-Конфигурация сервера задается через файл [server/.env](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/.env.example). При развертывании скопируйте образец: `copy .env.example .env`.
+Конфигурация сервера задается через файл [server/.env](./server/.env.example). При развертывании скопируйте образец: `copy .env.example .env`.
 
 | Переменная | Тип | Назначение | Значение по умолчанию |
 |---|:---:|---|---|
@@ -679,7 +680,7 @@ $$
 
 ## 🗄️ База данных и кэширование (SQLite WAL)
 
-Подключение к базе данных реализовано в [server/config/db.js](file:///c:/Users/Administrator/Documents/GitHub/aerocast/server/config/db.js):
+Подключение к базе данных реализовано в [server/config/db.js](./server/config/db.js):
 - **Файл базы:** автоматически создается по пути `server/data/cache.db`.
 - **Режим WAL (Write-Ahead Logging):**
   ```sql
@@ -699,16 +700,16 @@ $$
 
 | Метод | Путь | Назначение | Параметры запроса / Тело | Пример ответа |
 |:---:|---|---|---|---|
-| `GET` | `/ping` | Проверка жизнеспособности сервера | — | `{"status":"ok"}` |
+| `GET` | `/ping` | Проверка жизнеспособности сервера | — | `{"message":"Бэкенд на связи!"}` |
 | `GET` | `/api/air-quality` | Почасовые данные качества воздуха за 11 дней | `lat` (float), `lon` (float), `source` (`auto` \| `primary` \| `backup`) | JSON с массивом `hourly` за 11 дней и `used_source` |
 | `GET` | `/api/search` | Поиск городов с геокодированием | `q` (строка от 1 до 100 символов) | `[{"name":"Новосибирск","lat":55.04,"lon":82.93,...}]` |
-| `GET` | `/api/locate-me` | Определение координат по IP клиента | — | `{"lat":55.75,"lon":37.61,"city":"Москва"}` |
-| `GET` | `/api/air-quality/grid/macro` | Макро-сетка замеров по 550 опорным точкам РФ | — | `{"points":[{"lat":..,"lon":..,"aqi":..}]}` |
-| `GET` | `/api/air-quality/grid/micro` | Локальная микро-сетка качества воздуха 5×5 | `lat`, `lon` | Сетка локальной окрестности с шагом 0.2° |
-| `DELETE` | `/api/cache/grid` | Сброс пространственного кэша сеток (валидированный шаблон `pattern`; защита `ADMIN_API_KEY`) | — | `{"status":"cleared"}` |
+| `GET` | `/api/locate-me` | Определение координат по IP клиента | — | `{"latitude":53.7596,"longitude":87.1467,"city":"Новокузнецк"}` |
+| `GET` | `/api/air-quality/grid/macro` | Макро-сетка замеров по опорным точкам РФ (gzip + ETag) | — | `{"type":"macro","points":[{"lat":..,"lon":..,"aqi":..}]}` |
+| `GET` | `/api/air-quality/grid/micro` | Локальная микро-сетка качества воздуха 5×5 (gzip + ETag) | `lat`, `lon` | Сетка локальной окрестности с шагом 0.2° |
+| `DELETE` | `/api/cache/grid` | Сброс пространственного кэша сеток (валидированный шаблон `pattern`; защита `ADMIN_API_KEY`) | `pattern` (опционально) | `{"message":"Grid cache cleared successfully","deleted_entries":0}` |
 | `POST` | `/api/ai/chat` | Диалог с маскотом Аей и выполнение UI-команд (rate limit `30/мин`) | `{"message": "переключи на спутник", "appContext": {...}}` | `{"reply":"...","emotion":"happy","action":{...}}` |
-| `POST` | `/api/ai/transcribe` | Преобразование речи в текст (Whisper, лимит тела `10mb`, проверка MIME) | `{"audio": "base64...", "mimeType": "audio/webm"}` | `{"text":"какое качество воздуха в Москве"}` |
-| `GET` | `/api/ai/status` | Статус готовности сервисов System 1 и System 2 (без внутренних URL) | — | `{"system1":true,"system2":true}` |
+| `POST` | `/api/ai/transcribe` | Преобразование речи в текст (лимит тела `10mb`, проверка MIME) | `{"audio": "base64...", "mimeType": "audio/webm"}` | `{"text":"какое качество воздуха в Москве"}` |
+| `GET` | `/api/ai/status` | Статус готовности модуля ИИ и активной модели (без внутренних URL) | — | `{"status":"ok","model":"gemma-4-E2B-it-Q4_K_M","hasApiKey":true}` |
 
 ---
 
@@ -725,18 +726,18 @@ RED (Падающий тест) ───> GREEN (Минимальный раб�
 ```
 ====================================================================================================
  ИТОГОВЫЙ СТАТУС ВЕРИФИКАЦИИ СИСТЕМЫ:
-   • Бэкенд (Jest + Supertest):          25 сьютов, 542 теста   ──> 100% PASS (99.66% Stmts / 99.05% Branch / 99.40% Funcs / 99.79% Lines)
-   • Фронтенд (Vitest + RTL):            41 файл,   981 тест    ──> 100% PASS (99.37% Stmts / 99.24% Branch / 100% Funcs / 99.61% Lines)
+   • Бэкенд (Jest + Supertest):          26 сьютов, 573 теста   ──> 100% PASS (99.11% Stmts / 97.34% Branch / 100% Funcs / 99.22% Lines)
+   • Фронтенд (Vitest + RTL):            42 файла,  994 теста   ──> 100% PASS (99.22% Stmts / 98.61% Branch / 99.84% Funcs / 99.60% Lines)
    • ИИ E2E Eval — System 1 (Jev):       95 сценариев           ──> 95/95 PASS (100.0%, ср. 223 мс)
    • ИИ E2E Eval — System 2 (Gemma):     160 сценариев          ──> 159/160 (99.4%, ср. 3319 мс)
    • ИИ E2E Eval — Guardrails:           56 сценариев           ──> 52/56 (92.9%, ср. 1225 мс)
    • UI E2E (Python + pytest + Selenium): 9 модулей, 37 тестов  ──> 100% PASS (52.47 с)
    ────────────────────────────────────────────────────────────────────────────────────────────────
-   ИТОГО:                                1 523 unit-теста + 311 E2E ИИ + 37 браузерных UI E2E-тестов
+   ИТОГО:                                1 567 unit-тестов + 311 E2E ИИ + 37 браузерных UI E2E-тестов
 ====================================================================================================
 ```
 
-### 1. Тесты серверной части (Jest — 542 теста, 100% PASS):
+### 1. Тесты серверной части (Jest — 573 теста, 100% PASS):
 ```bash
 cd server
 npm test               # разовый запуск всех тестов бэкенда
@@ -744,7 +745,7 @@ npm run test:watch     # интерактивный watch-режим разра�
 npm run test:coverage  # запуск со сбором полного отчета покрытия Jest
 ```
 
-### 2. Тесты клиентской части (Vitest — 981 тест, 100% PASS):
+### 2. Тесты клиентской части (Vitest — 994 теста, 100% PASS):
 ```bash
 cd frontend
 npm test               # разовый запуск всех сьютов Vitest
@@ -768,7 +769,7 @@ npm run test:eval --prefix server
 ```
 
 ### 4. Браузерное UI E2E-тестирование (Python + pytest + Selenium — 37 тестов, 100% PASS):
-Изолированный сьют в [QA Automation](file:///c:/Users/Administrator/Documents/GitHub/aerocast/QA%20Automation) запускается по **уже поднятому стенду** (`http://localhost:5173`):
+Изолированный сьют в [QA Automation](./QA%20Automation) запускается по **уже поднятому стенду** (`http://localhost:5173`):
 ```bash
 cd "QA Automation"
 python -m pip install -r requirements.txt
@@ -798,7 +799,7 @@ python -m pytest --debugger-address=127.0.0.1:9222                  # подкл
   1. Убедитесь, что установлены последние видеодрайверы NVIDIA.
   2. Установите [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
   3. В Docker Desktop включите галочку *Settings ➔ Features in development ➔ Enable GPU support*.
-  4. Либо временно закомментируйте секцию `deploy.resources.reservations.devices` в [docker-compose.yml](file:///c:/Users/Administrator/Documents/GitHub/aerocast/docker-compose.yml) для запуска в CPU-режиме.
+  4. Либо временно закомментируйте секцию `deploy.resources.reservations.devices` в [docker-compose.yml](./docker-compose.yml) для запуска в CPU-режиме.
 
 ### 3. Резервный источник возвращает ошибку `401 Unauthorized`
 - **Причина:** API-ключ OpenWeatherMap еще не активировался на серверах провайдера или email аккаунта не был подтвержден по ссылке.
@@ -806,7 +807,7 @@ python -m pytest --debugger-address=127.0.0.1:9222                  # подкл
 
 ### 4. Долгая генерация ответа маскота Аи (> 10 секунд)
 - **Причина:** контейнер `llama-server` работает на CPU из-за отсутствия GPU или недостатка VRAM.
-- **Решение:** убедитесь, что в [docker-compose.yml](file:///c:/Users/Administrator/Documents/GitHub/aerocast/docker-compose.yml) передан флаг `-ngl 99`, а видеокарта имеет не менее 6 ГБ видеопамяти.
+- **Решение:** убедитесь, что в [docker-compose.yml](./docker-compose.yml) передан флаг `-ngl 99`, а видеокарта имеет не менее 6 ГБ видеопамяти.
 
 ---
 

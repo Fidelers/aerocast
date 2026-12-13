@@ -54,4 +54,21 @@ describe('jevClient.scoreDecisions', () => {
         );
         warnSpy.mockRestore();
     });
+
+    it('вычисляет tokPerSec из tokens и timeMs при отсутствии заголовка x-jev-tok-s', async () => {
+        axios.post.mockResolvedValueOnce({
+            data: { decisions: [] },
+            headers: {
+                'x-jev-time-ms': '500',
+                'x-jev-tokens': '25'
+            }
+        });
+
+        const result = await scoreDecisions('тест');
+        expect(result).toEqual({ decisions: [] });
+        const { getLastStats } = require('../../ai/services/jevClient');
+        const stats = getLastStats();
+        expect(stats.tokens).toBe(25);
+        expect(stats.tokPerSec).toBeCloseTo(50, 1);
+    });
 });

@@ -4,7 +4,8 @@ import {
   computeForecast3Days,
   computeAirHistory,
   formatSelectedTimeInfo,
-  isForecastTime
+  isForecastTime,
+  filterItemsByDayWindow
 } from '../../src/utils/timeUtils';
 
 describe('timeUtilsCoverage', () => {
@@ -115,5 +116,9 @@ describe('timeUtilsCoverage', () => {
     }, null);
     expect(summaryTwoDays.days).toHaveLength(2);
     expect(summaryTwoDays.days[1].dayLabel).toContain('22');
+
+    // filterItemsByDayWindow с невалидным referenceDate возвращает исходный массив
+    const sampleItems = [{ date: '2026-10-23' }];
+    expect(filterItemsByDayWindow(sampleItems, (i) => i.date, 'invalid-date')).toBe(sampleItems);
   });
 });

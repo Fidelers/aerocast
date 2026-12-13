@@ -39,4 +39,25 @@ describe('AI Controller and Route error handling', () => {
         expect(res.body.error).toBe('Внутренняя ошибка AI модуля');
         errSpy.mockRestore();
     });
+
+    it('aiController.handleChat и handleTranscribe возвращают 400 при отсутствии req.body (Content-Type: text/plain)', async () => {
+        const aiController = require('../../ai/controllers/aiController');
+        const app = express();
+        app.post('/api/ai/chat', aiController.handleChat);
+        app.post('/api/ai/transcribe', aiController.handleTranscribe);
+
+        const chatRes = await request(app)
+            .post('/api/ai/chat')
+            .set('Content-Type', 'text/plain')
+            .send('hello');
+        expect(chatRes.status).toBe(400);
+        expect(chatRes.body.error).toContain('message');
+
+        const transcribeRes = await request(app)
+            .post('/api/ai/transcribe')
+            .set('Content-Type', 'text/plain')
+            .send('audio');
+        expect(transcribeRes.status).toBe(400);
+        expect(transcribeRes.body.error).toContain('audio');
+    });
 });
