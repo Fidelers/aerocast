@@ -10,8 +10,8 @@
 [![MapLibre GL 6](https://img.shields.io/badge/Map-MapLibre%20GL%206-396afc?style=flat-square&logo=maplibre)](./frontend/src/components/MapComponent.jsx)
 [![Express 5](https://img.shields.io/badge/Backend-Express%205%20%7C%20Node.js%2020+-339933?style=flat-square&logo=node.js)](./server/package.json)
 [![SQLite WAL](https://img.shields.io/badge/Database-SQLite%203%20(WAL)-003b57?style=flat-square&logo=sqlite)](./server/config/db.js)
-[![Tests Passing](https://img.shields.io/badge/Tests-1%20567%20Unit%20%2B%20311%20AI%20E2E%20%2B%2037%20UI%20E2E-success?style=flat-square&logo=jest)](./server/tests)
-[![Code Coverage](https://img.shields.io/badge/Coverage-99.1%25%20Backend%20%7C%2099.2%25%20Frontend-brightgreen?style=flat-square)](./server/tests)
+[![Tests Passing](https://img.shields.io/badge/Tests-1%20571%20Unit%20%2B%20311%20AI%20E2E%20%2B%2037%20UI%20E2E-success?style=flat-square&logo=jest)](./server/tests)
+[![Code Coverage](https://img.shields.io/badge/Coverage-99.03%25%20Backend%20%7C%2099.22%25%20Frontend-brightgreen?style=flat-square)](./server/tests)
 [![AI Architecture](https://img.shields.io/badge/Dual--Circuit%20AI-System%201%20%2B%20System%202-7928ca?style=flat-square&logo=openai)](./server/ai)
 [![License: ISC](https://img.shields.io/badge/License-ISC-blue?style=flat-square)](#12-авторство-команда-разработки-и-лицензия)
 
@@ -58,7 +58,7 @@
 - **Картографический движок MapLibre GL 6 (WebGL):** аппаратный рендеринг векторных и растровых карт (OpenStreetMap и ESRI Satellite) с наложением растрового поля интерполяции концентраций методом обратно взвешенных расстояний (IDW) и маскированием строго по полигонам государственной границы РФ 2026 года с непрерывным отображением Чукотки через 180° антимеридиан.
 - **Инклюзивность и доступность:** Светлая/Тёмная темы, 4 палитры для людей с нарушениями цветовосприятия (*Okabe-Ito, Дейтеранопия, Протанопия, Тританопия*), распознавание речи (STT Web Speech API / Whisper) и озвучивание ответов (TTS).
 - **Экспорт аналитики:** выгрузка данных в CSV (с кодировкой UTF-8 BOM для Microsoft Excel), структурированный JSON со сводной статистикой и генерация PNG-графиков динамики высокого разрешения.
-- **Надежность, безопасность и скорость:** усиленный серверный контур (`helmet` с CSP, `express-rate-limit` с JSON-ответом `429`, единый JSON-обработчик `400`/`404`/`413`, защита геолокации от спуфинга `X-Forwarded-For` без `trust proxy`, санитизация промптов и кеша, опциональный `ADMIN_API_KEY`, non-root Docker), ускоренный стек (L1-кэширование в памяти + `gzip` для grid-ответов + `immutable`-кэш `/assets/*` + `ETag 304`, кэширование весов IDW, KV-кэш промпта и `-fa on`/`-ctk q8_0 -ctv q8_0`/`--ctx-size 16384`/`-np 1` для Gemma 4 и `JEV_WORKERS=1` для компактной работы в 6 ГБ VRAM), **1 567 автоматизированных unit- и интеграционных тестов** (573 бэкенд с покрытием **99.11% Stmts / 97.34% Branch / 100% Funcs / 99.22% Lines** + 994 фронтенд с покрытием **99.22% Stmts / 98.61% Branch / 99.84% Funcs / 99.60% Lines**), **311 сквозных E2E-сценариев ИИ** (`JEV`, `Gemma`, `Guardrails`) и **37 браузерных UI E2E-тестов** на **Python + pytest + Selenium** ([QA Automation](./QA%20Automation)).
+- **Надежность, безопасность и скорость:** усиленный серверный контур (`helmet` со строгим CSP без `unsafe-inline`/`unsafe-eval`, `express-rate-limit` с JSON-ответом `429`, единый JSON-обработчик `400`/`404`/`413`, защита геолокации от спуфинга `X-Forwarded-For` без `trust proxy`, санитизация истории и промптов + детерминированные jailbreak-гарды, отсутствие утечки имени модели/ключей в `/api/ai/status` и ответах чата, защита `DELETE /api/cache/grid` через `ADMIN_API_KEY` и `NODE_ENV=production` в Docker, non-root Docker), ускоренный стек (L1-кэширование в памяти + `gzip` для grid-ответов + `immutable`-кэш `/assets/*` + `ETag 304`, кэширование весов IDW, KV-кэш промпта и `-fa on`/`-ctk q8_0 -ctv q8_0`/`--ctx-size 16384`/`-np 1` для Gemma 4 и `JEV_WORKERS=1` для компактной работы в 6 ГБ VRAM), **1 571 автоматизированный unit- и интеграционный тест** (577 бэкенд с покрытием **99.03% Stmts / 97.33% Branch / 100% Funcs / 99.18% Lines** + 994 фронтенд с покрытием **99.22% Stmts / 98.58% Branch / 99.84% Funcs / 99.60% Lines**), **311 сквозных E2E-сценариев ИИ** (`JEV`, `Gemma`, `Guardrails`) и **37 браузерных UI E2E-тестов** на **Python + pytest + Selenium** ([QA Automation](./QA%20Automation)).
 
 **Разработка:** команда студентов факультета информатики, математики и экономики КГПИ КемГУ (г. Новокузнецк) под руководством **Николаева Артёма Дмитриевича** (автор проекта, ведущий Fullstack-разработчик и архитектор).
 
@@ -76,7 +76,7 @@
 | **System 1 AI** | **Jev-Style-0.8B-Decision-v3** (C++ libllama + FastAPI) | Считывание логитов за 15–35 мс, Guardrails, переключение UI |
 | **System 2 AI** | **Gemma-4-E2B-it-Q4_K_M** (`llama-server` CUDA) | Локальная рассуждающая LLM, метеоаналитика, маскот Ая |
 | **Внешние API** | **Open-Meteo Air Quality** + **OpenWeatherMap** | Основной и резервный каскад источников метеоданных |
-| **Тестирование** | **Vitest 5**, **Jest 30**, **Supertest 7**, **E2E Eval Suite**, **Selenium 4 + pytest** | 1 567 unit-тестов (994 фронтенд, 573 бэкенд) + 311 E2E-сценариев ИИ + 37 браузерных UI E2E-тестов (Chrome, POM) |
+| **Тестирование** | **Vitest 5**, **Jest 30**, **Supertest 7**, **E2E Eval Suite**, **Selenium 4 + pytest** | 1 571 unit-тест (994 фронтенд, 577 бэкенд) + 311 E2E-сценариев ИИ + 37 браузерных UI E2E-тестов (Chrome, POM) |
 | **Инфраструктура** | **Docker**, **Docker Compose**, PowerShell / Bash CLI | Контейнеризация и оркестрация стека, GPU passthrough (CDI/CUDA) |
 
 ---
@@ -145,7 +145,7 @@ aerocast/
 │   │   ├── spatialCacheService.js          # Квантование координат (0.2°) и spatial-кэш сеток
 │   │   ├── timeUtils.js                    # Валидация и форматирование меток времени
 │   │   └── macroGridPoints550.json         # Координаты 550 опорных точек макро-сетки РФ
-│   ├── tests/                              # 26 тестовых сьютов Jest (573 теста, 100% PASS, 99.11% Stmts / 99.22% Lines)
+│   ├── tests/                              # 26 тестовых сьютов Jest (577 тестов, 100% PASS, 99.03% Stmts / 99.18% Lines)
 │   ├── .env.example                        # Образец конфигурационных переменных
 │   ├── Dockerfile                          # Контейнеризация бэкенда Express (non-root USER node)
 │   ├── server.js                           # Точка входа Express, Helmet, Rate-Limit, CORS, Graceful Shutdown
@@ -533,10 +533,10 @@ AeroCast объединяет данные трех временных эпох 
  [3. OpenWeatherMap API] ──(Успех)──────> [Кэширование в SQLite] ──> [Отдача]
        │ (Сбой сети / Нет ключа)
        ▼
- [4. Offline Database] ──(Архив замеров)──> [Отдача с used_source: "offline_database"]
+ [4. Offline Database] ──(Архив / stale-кэш)──> [Отдача с used_source: "offline_database"]
        │ (Пустая БД)
        ▼
- [5. In-Memory Fallback] ────────────────> [Безопасный ответ без падения сервера]
+ [5. Controlled Error] ───────────────────────> [HTTP 500 JSON без падения сервера]
 ```
 
 #### Правила работы с источниками:
@@ -706,10 +706,10 @@ $$
 | `GET` | `/api/locate-me` | Определение координат по IP клиента | — | `{"latitude":53.7596,"longitude":87.1467,"city":"Новокузнецк"}` |
 | `GET` | `/api/air-quality/grid/macro` | Макро-сетка замеров по опорным точкам РФ (gzip + ETag) | — | `{"type":"macro","points":[{"lat":..,"lon":..,"aqi":..}]}` |
 | `GET` | `/api/air-quality/grid/micro` | Локальная микро-сетка качества воздуха 5×5 (gzip + ETag) | `lat`, `lon` | Сетка локальной окрестности с шагом 0.2° |
-| `DELETE` | `/api/cache/grid` | Сброс пространственного кэша сеток (валидированный шаблон `pattern`; защита `ADMIN_API_KEY`) | `pattern` (опционально) | `{"message":"Grid cache cleared successfully","deleted_entries":0}` |
-| `POST` | `/api/ai/chat` | Диалог с маскотом Аей и выполнение UI-команд (rate limit `30/мин`) | `{"message": "переключи на спутник", "appContext": {...}}` | `{"reply":"...","emotion":"happy","action":{...}}` |
+| `DELETE` | `/api/cache/grid` | Сброс пространственного кэша сеток (требует `ADMIN_API_KEY`; в `production` без ключа — `403`) | `pattern` (опционально) | `{"message":"Grid cache cleared successfully","deleted_entries":0}` |
+| `POST` | `/api/ai/chat` | Диалог с маскотом Аей и выполнение UI-команд (rate limit `30/мин`) | `{"message": "переключи на спутник", "appContext": {...}}` | `{"reply":"...","emotion":"happy","action":{...},"timestamp":...}` |
 | `POST` | `/api/ai/transcribe` | Преобразование речи в текст (лимит тела `10mb`, проверка MIME) | `{"audio": "base64...", "mimeType": "audio/webm"}` | `{"text":"какое качество воздуха в Москве"}` |
-| `GET` | `/api/ai/status` | Статус готовности модуля ИИ и активной модели (без внутренних URL) | — | `{"status":"ok","model":"gemma-4-E2B-it-Q4_K_M","hasApiKey":true}` |
+| `GET` | `/api/ai/status` | Проверка готовности модуля ИИ (без утечки модели и ключей) | — | `{"status":"ok"}` |
 
 ---
 
@@ -726,18 +726,18 @@ RED (Падающий тест) ───> GREEN (Минимальный раб�
 ```
 ====================================================================================================
  ИТОГОВЫЙ СТАТУС ВЕРИФИКАЦИИ СИСТЕМЫ:
-   • Бэкенд (Jest + Supertest):          26 сьютов, 573 теста   ──> 100% PASS (99.11% Stmts / 97.34% Branch / 100% Funcs / 99.22% Lines)
-   • Фронтенд (Vitest + RTL):            42 файла,  994 теста   ──> 100% PASS (99.22% Stmts / 98.61% Branch / 99.84% Funcs / 99.60% Lines)
+   • Бэкенд (Jest + Supertest):          26 сьютов, 577 тестов  ──> 100% PASS (99.03% Stmts / 97.33% Branch / 100% Funcs / 99.18% Lines)
+   • Фронтенд (Vitest + RTL):            42 файла,  994 теста   ──> 100% PASS (99.22% Stmts / 98.58% Branch / 99.84% Funcs / 99.60% Lines)
    • ИИ E2E Eval — System 1 (Jev):       95 сценариев           ──> 95/95 PASS (100.0%, ср. 223 мс)
    • ИИ E2E Eval — System 2 (Gemma):     160 сценариев          ──> 159/160 (99.4%, ср. 3319 мс)
    • ИИ E2E Eval — Guardrails:           56 сценариев           ──> 52/56 (92.9%, ср. 1225 мс)
    • UI E2E (Python + pytest + Selenium): 9 модулей, 37 тестов  ──> 100% PASS (52.47 с)
    ────────────────────────────────────────────────────────────────────────────────────────────────
-   ИТОГО:                                1 567 unit-тестов + 311 E2E ИИ + 37 браузерных UI E2E-тестов
+   ИТОГО:                                1 571 unit-тест + 311 E2E ИИ + 37 браузерных UI E2E-тестов
 ====================================================================================================
 ```
 
-### 1. Тесты серверной части (Jest — 573 теста, 100% PASS):
+### 1. Тесты серверной части (Jest — 577 тестов, 100% PASS):
 ```bash
 cd server
 npm test               # разовый запуск всех тестов бэкенда
