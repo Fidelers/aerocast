@@ -65,7 +65,6 @@ async function handleChat(req, res) {
 
         res.json({
             reply: result.reply,
-            model: result.model,
             emotion: result.emotion || 'idle',
             action: result.action || null,
             timestamp: Date.now()
@@ -112,9 +111,7 @@ async function handleTranscribe(req, res) {
 
 function getStatus(req, res) {
     res.json({
-        status: 'ok',
-        model: aiConfig.model,
-        hasApiKey: Boolean(aiConfig.apiKey && aiConfig.apiKey.trim().length > 5)
+        status: 'ok'
     });
 }
 

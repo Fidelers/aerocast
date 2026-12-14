@@ -298,7 +298,8 @@ describe('aiService coverage boost', () => {
             userMessage: 'произвольный текст без города'
         });
         expect(errNetRes.error).toBe(true);
-        expect(errNetRes.reply).toContain('502');
+        expect(errNetRes.reply).not.toContain('502');
+        expect(errNetRes.reply).toContain('сервис временно недоступен');
 
         expect(aiService.generateFullAnalyticsReply(null)).toBeNull();
         const fullHigh = aiService.generateFullAnalyticsReply({
@@ -865,16 +866,18 @@ describe('aiService coverage boost', () => {
 
         axios.post.mockRejectedValueOnce({ response: { status: 500, data: { error: 'Server string error' } } });
         const errStrRes = await aiService.sendChatMessage({ userMessage: 'привет' });
-        expect(errStrRes.reply).toContain('Server string error');
+        expect(errStrRes.reply).not.toContain('Server string error');
+        expect(errStrRes.reply).toContain('сервис временно недоступен');
 
         axios.post.mockRejectedValueOnce({});
         const emptyErrRes = await aiService.sendChatMessage({ userMessage: 'привет' });
-        expect(emptyErrRes.reply).toContain('Сеть недоступна');
+        expect(emptyErrRes.reply).toContain('сервис временно недоступен');
 
         axios.post.mockRejectedValueOnce(new Error('getaddrinfo ENOTFOUND llama-server'));
         const maskedHostRes = await aiService.sendChatMessage({ userMessage: 'привет' });
         expect(maskedHostRes.reply).not.toContain('llama-server');
-        expect(maskedHostRes.reply).toContain('Сервис временно недоступен');
+        expect(maskedHostRes.reply).not.toContain('локальной моделью');
+        expect(maskedHostRes.reply).toContain('сервис временно недоступен');
 
         await aiService.sendChatMessage({
             userMessage: 'прогноз',

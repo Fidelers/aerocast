@@ -1709,16 +1709,8 @@ async function executeSendChatMessage({
             }
         }
 
-        const status = err.response?.status;
-        const rawErrMsg = err.response?.data?.error?.message || err.response?.data?.error || err.message;
-        const isTimeout = err.code === 'ECONNABORTED' || err.code === 'ETIMEDOUT' || /timeout|ETIMEDOUT/i.test(String(rawErrMsg || ''));
-        const isInternalNetworkError = typeof rawErrMsg === 'string' && /(?:ECONNREFUSED|ENOTFOUND|ETIMEDOUT|ECONNRESET|EAI_AGAIN|\b(?:\d{1,3}\.){3}\d{1,3}\b|llama-server|localhost:\d+)/i.test(rawErrMsg);
-        const safeErrMsg = isInternalNetworkError ? 'Сервис временно недоступен' : rawErrMsg;
-        const reasonLabel = status || (isTimeout ? 'timeout' : 'unavailable');
-
         return {
-            reply: `Не удалось связаться с локальной моделью (${reasonLabel}): ${safeErrMsg || 'Сеть недоступна'}.`,
-            model: aiConfig.model,
+            reply: 'Извини, сейчас сервис временно недоступен. Попробуй задать вопрос чуть позже, ня!',
             emotion: 'alert',
             error: true
         };

@@ -129,11 +129,14 @@ describe('aiController unit tests', () => {
         expect(resMime.status).toHaveBeenCalledWith(400);
     });
 
-    it('getStatus не раскрывает внутренний URL endpoint', () => {
+    it('getStatus не раскрывает внутренний URL endpoint, имя модели и наличие ключа', () => {
         const res = { json: jest.fn() };
         aiController.getStatus({}, res);
         const payload = res.json.mock.calls[0][0];
+        expect(payload).toEqual({ status: 'ok' });
         expect(payload).not.toHaveProperty('endpoint');
+        expect(payload).not.toHaveProperty('model');
+        expect(payload).not.toHaveProperty('hasApiKey');
     });
 
     it('очищает history от служебных токенов, тегов [action:]/[mood:] и поддельных system-префиксов', async () => {

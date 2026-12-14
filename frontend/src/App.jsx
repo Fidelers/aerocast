@@ -229,6 +229,7 @@ function App({ referenceDate } = {}) {
             .catch((error) => {
                 if (!isMounted) return;
                 console.error('Не удалось загрузить данные качества воздуха:', error);
+                setAirData(null);
                 setLoadError(error.message);
                 setIsLoading(false);
             });

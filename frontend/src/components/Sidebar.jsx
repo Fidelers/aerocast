@@ -655,7 +655,7 @@ function Sidebar({
       <div
         className="sidebar__drag-handle"
         data-testid="sidebar-drag-handle"
-        aria-label="Потяните влево, чтобы закрыть меню"
+        aria-hidden="true"
         tabIndex={-1}
       />
       <div className="sidebar__header">

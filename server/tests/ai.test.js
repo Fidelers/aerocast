@@ -12,12 +12,10 @@ describe('AI Module & Local LLM endpoints', () => {
     });
 
     describe('GET /api/ai/status', () => {
-        it('возвращает статус модуля AI и активную модель', async () => {
+        it('возвращает статус модуля AI без утечки модели и API-ключа', async () => {
             const res = await request(app).get('/api/ai/status');
             expect(res.status).toBe(200);
-            expect(res.body.status).toBe('ok');
-            expect(res.body.model).toBeDefined();
-            expect(res.body).toHaveProperty('hasApiKey');
+            expect(res.body).toEqual({ status: 'ok' });
         });
     });
 

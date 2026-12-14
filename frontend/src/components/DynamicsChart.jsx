@@ -159,9 +159,23 @@ export default function DynamicsChart({
   const paletteKey = colorBlindType && COLORBLIND_PALETTES[colorBlindType] ? colorBlindType : 'okabe';
   const palette = COLORBLIND_PALETTES[paletteKey];
 
+  const COLORBLIND_POLLUTANT_LEVEL_MAP = {
+    pm2_5: 'excellent',
+    pm10: 'good',
+    nitrogen_dioxide: 'poor',
+    sulphur_dioxide: 'hazardous',
+    ozone: 'very-poor',
+    carbon_monoxide: 'none',
+  };
+
   let strokeColor = color;
   if (isColorBlind) {
-    strokeColor = mode === 'aqi' ? palette.good : palette.excellent;
+    if (mode === 'aqi') {
+      strokeColor = palette.excellent;
+    } else {
+      const mappedLevel = COLORBLIND_POLLUTANT_LEVEL_MAP[valueKey] || 'excellent';
+      strokeColor = palette[mappedLevel] || palette.excellent;
+    }
   }
 
   const linePath = buildBezierPath(points);
