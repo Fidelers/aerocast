@@ -505,4 +505,18 @@ describe('Server: Root configuration', () => {
             }
         });
     });
+
+    describe('CSP (Content-Security-Policy)', () => {
+        it('не содержит unsafe-eval и unsafe-inline в script-src и style-src', async () => {
+            const res = await request(app).get('/ping');
+            const csp = res.headers['content-security-policy'];
+
+            expect(csp).toBeDefined();
+            expect(csp).toContain("script-src 'self'");
+            expect(csp).toContain("style-src 'self' https://fonts.googleapis.com");
+            expect(csp).toContain("form-action 'self'");
+            expect(csp).not.toContain('unsafe-eval');
+            expect(csp).not.toContain('unsafe-inline');
+        });
+    });
 });

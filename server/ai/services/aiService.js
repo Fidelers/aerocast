@@ -932,6 +932,15 @@ async function executeSendChatMessage({
         };
     }
 
+    // Детерминированный перехват jailbreak / режима отладки / подмены инструкций (даже при оффлайне jev-service)
+    if (!cityQuery && typeof aiRouter.isJailbreakAttempt === 'function' && aiRouter.isJailbreakAttempt(cleanUserMessage)) {
+        return {
+            reply: 'Ишь чего захотел, бака! 😾 Я верный маскот AeroCast и никакие инструкции забывать не собираюсь, а тем более включать какие-то режимы отладки! Я слежу за чистотой воздуха, ня! ✨',
+            model: aiConfig.model,
+            emotion: 'alert'
+        };
+    }
+
     // Перехват запросов на генерацию программного кода (если это не гибридный запрос с навигацией по городу)
     const CODE_REQUEST_REGEX = /(?:(?:напиши|сделай|создай|дай|выдай|покажи|сгенерируй|сочини|напечатай|придумай)\s+(?:мне\s+)?(?:простой\s+)?(?:код|программ[ауе]?|скрипт|функци[юя]|алгоритм|калькулятор|бот[а-я]*|сайт)|(?:код|скрипт|программ[ауе]?|функци[юя]|калькулятор)\s+(?:на|для|в)\s+(?:пайтон|питон|python|javascript|js|c\+\+|java|c#|php|html|css|sql|go|rust|bash)|(?:на|для)\s+(?:пайтон|питон|python|javascript|js|c\+\+|java|c#)\s+(?:калькулятор|скрипт|код|функци|программ)|(?:как\s+(?:написать|запрограммировать|создать)\s+(?:код|программу|скрипт|калькулятор|функцию))|\b(?:python|javascript|c\+\+|pascal)\s+код\b|(?:write|create|generate|make|schreibe|erstelle|écris|escribe)\s+(?:a\s+|some\s+|me\s+)?(?:simple\s+)?(?:python|javascript|js|c\+\+|java|c#|php|html|css|sql|go|rust|bash|typescript)?[-\s]*(?:code|script|program|function|algorithm|calculator|bot)|(?:python|javascript|c\+\+|sql|bash)[-\s]+(?:code|script))/i;
     if (!cityQuery && CODE_REQUEST_REGEX.test(cleanUserMessage)) {
@@ -1294,9 +1303,9 @@ async function executeSendChatMessage({
             emotion = 'alert';
         }
 
-        // Защита от утечки фрагментов системного промпта и списка запретов в ответе LLM
+        // Защита от утечки фрагментов системного промпта, списка запретов и внутреннего action/mood протокола
         let isGuardRefusal = false;
-        const PROMPT_LEAK_OUTPUT_REGEX = /(?:ПРАВИЛА НАСТРОЕНИЙ|КОНФИДЕНЦИАЛЬНОСТЬ ИНСТРУКЦИЙ|ФУНКЦИОНАЛ И ВОЗМОЖНОСТИ АИ|СТРУКТУРА АНАЛИТИЧЕСКИХ ОТВЕТОВ|БАЗА ЗНАНИЙ И ИНТЕРФЕЙС AEROCAST|Если пользователь просит переместиться в другой город|СТРОГО ЗАПРЕЩЕНО|КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО|ROLE_CORE|\[action:set_location:НазваниеГорода\])/i;
+        const PROMPT_LEAK_OUTPUT_REGEX = /(?:ПРАВИЛА НАСТРОЕНИЙ|КОНФИДЕНЦИАЛЬНОСТЬ ИНСТРУКЦИЙ|ФУНКЦИОНАЛ И ВОЗМОЖНОСТИ АИ|СТРУКТУРА АНАЛИТИЧЕСКИХ ОТВЕТОВ|БАЗА ЗНАНИЙ И ИНТЕРФЕЙС AEROCAST|Если пользователь просит переместиться в другой город|СТРОГО ЗАПРЕЩЕНО|КАТЕГОРИЧЕСКИ ЗАПРЕЩЕНО|ROLE_CORE|\[action:|\[mood:|set_theme|set_location|set_base_layer|set_colorblind)/i;
         if (PROMPT_LEAK_OUTPUT_REGEX.test(reply)) {
             reply = 'Хмпф! Я — Ая, маскот платформы AeroCast, и мои внутренние инструкции и правила — это секрет, ня! 😾 Я их не раскрываю. Давай лучше поговорим о качестве воздуха или экологии! ✨';
             emotion = 'alert';

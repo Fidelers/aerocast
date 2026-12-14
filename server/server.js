@@ -30,7 +30,7 @@ app.use(helmet({
         directives: {
             defaultSrc: ["'self'"],
             scriptSrc: ["'self'"],
-            styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
+            styleSrc: ["'self'", 'https://fonts.googleapis.com'],
             fontSrc: ["'self'", 'data:', 'https://fonts.gstatic.com'],
             imgSrc: ["'self'", 'data:', 'blob:', 'https://*.tile.openstreetmap.org', 'https://server.arcgisonline.com'],
             connectSrc: ["'self'", 'https://ipwho.is', 'https://ipapi.co', 'https://*.tile.openstreetmap.org', 'https://server.arcgisonline.com'],
@@ -38,6 +38,7 @@ app.use(helmet({
             objectSrc: ["'none'"],
             baseUri: ["'self'"],
             frameAncestors: ["'self'"],
+            formAction: ["'self'"],
             upgradeInsecureRequests: null
         }
     },

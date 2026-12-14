@@ -7,6 +7,16 @@ const MAX_HISTORY_ITEM_LENGTH = 4000;
 const MAX_AUDIO_BASE64_LENGTH = 14 * 1024 * 1024;
 const ALLOWED_AUDIO_MIME_REGEX = /^audio\/(webm|wav|ogg|mp4|mpeg|aac)(?:;\s*codecs=[\w.,-]+)?$/i;
 
+function sanitizeHistoryText(raw) {
+    const str = typeof raw === 'string' ? raw : String(raw ?? '');
+    return str
+        .replace(/<\|(?:im_start|im_end|system|user|assistant|endoftext)\|>/gi, '')
+        .replace(/[\[(](?:mood|мood|настроение|emotion|action):[^\]\)\n]+[\])]/gi, '')
+        .replace(/^\s*(?:###\s*)?(?:system|developer|assistant|\[system\])\s*:\s*/gim, '')
+        .trim()
+        .slice(0, MAX_HISTORY_ITEM_LENGTH);
+}
+
 function sanitizeHistory(rawHistory) {
     if (!Array.isArray(rawHistory)) return [];
     return rawHistory
@@ -14,9 +24,7 @@ function sanitizeHistory(rawHistory) {
         .filter((item) => item && typeof item === 'object')
         .map((item) => ({
             role: item.role === 'assistant' ? 'assistant' : 'user',
-            content: typeof item.content === 'string'
-                ? item.content.slice(0, MAX_HISTORY_ITEM_LENGTH)
-                : String(item.content ?? '').slice(0, MAX_HISTORY_ITEM_LENGTH)
+            content: sanitizeHistoryText(item.content)
         }));
 }
 
